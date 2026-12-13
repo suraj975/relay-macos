@@ -1,0 +1,166 @@
+#if DOCK_TEST
+  import AppKit
+
+  extension App {
+    func capture(_ view: NSView, _ name: String) {
+      view.layoutSubtreeIfNeeded()
+      let rect = view.bounds
+      guard let rep = view.bitmapImageRepForCachingDisplay(in: rect) else { fatalError(name) }
+      view.cacheDisplay(in: rect, to: rep)
+      try! rep.representation(using: .png, properties: [:])!.write(
+        to: smoke!.appendingPathComponent(name + ".png"))
+    }
+    func checkDock() {
+      precondition(Bundle.main.bundleIdentifier == "local.relay.dockcheck")
+      model.dockPrefs.config = DockConfig()
+      model.mode = .studio
+      installDock()
+      let d = dock!
+      let prefs = model.dockPrefs
+      let screen = d.activeScreen.visibleFrame
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [self] in
+        precondition(d.window.isVisible && !d.window.canBecomeKey && !d.window.hidesOnDeactivate)
+        precondition(d.window.frame == d.layout.expanded && d.buttons.count == 4)
+        capture(d.container, "right")
+        let original = model.normal
+        let five: [Phase] = [.waiting, .running, .idle, .done, .failed]
+        prefs.config.animate = false
+        model.normal = five.enumerated().map { i, phase in
+          Session(
+            provider: "Claude Code", key: "sample-\(i)", title: "Example", cwd: "/dev/storefront",
+            source: "Demo", phase: phase, time: Date().timeIntervalSince1970)
+        }
+        model.combine()
+        for small in [false, true] {
+          prefs.config.small = small
+          precondition(
+            d.buttons.map { $0.session.phase } == five
+              && d.buttons.allSatisfy { $0.session.robotColor == 0 })
+          precondition(d.buttons.allSatisfy { $0.frame.width == (small ? 44 : 72) })
+          capture(d.container, small ? "Compact" : "Regular")
+        }
+        let sameButton = d.buttons[0]
+        for phase in five {
+          model.normal[0].phase = phase
+          model.combine()
+          precondition(
+            d.buttons[0] === sameButton && sameButton.session.phase == phase
+              && sameButton.clockTime == 0)
+        }
+        prefs.config = DockConfig()
+        model.normal = original
+        model.combine()
+        print("PASS: same session, five reactions, fixed provider, both sizes and motion off")
+        d.showPreview(d.buttons[0])
+        precondition(d.preview.frame.maxX < d.window.frame.minX)
+        capture(d.preview.contentView!, "peek")
+        window.close()
+        precondition(!window.isVisible && d.window.isVisible)
+        func send(_ type: NSEvent.EventType, _ p: CGPoint, clicks: Int = 1) {
+          let w = d.window
+          let event = NSEvent.mouseEvent(
+            with: type, location: w.convertPoint(fromScreen: p), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
+            context: nil, eventNumber: 1, clickCount: clicks, pressure: 1)!
+          w.sendEvent(event)
+        }
+        func move(_ to: CGPoint) {
+          send(.leftMouseDown, CGPoint(x: d.window.frame.midX, y: d.window.frame.maxY - 14))
+          precondition(d.dragOffset != nil)
+          send(.leftMouseDragged, to)
+          send(.leftMouseUp, to)
+          precondition(d.dragOffset == nil && screen.contains(d.window.frame))
+          precondition(DockPreferences().config == d.config)
+        }
+        move(CGPoint(x: screen.minX + 20, y: screen.minY + 30))
+        precondition(
+          d.config.edge == .left && d.config.fraction == 0 && d.window.frame.minX == screen.minX + 6
+        )
+        d.showPreview(d.buttons[1])
+        precondition(d.preview.frame.minX > d.window.frame.maxX)
+        move(CGPoint(x: screen.minX + 20, y: screen.maxY - 1))
+        precondition(d.config.edge == .left && d.config.fraction == 1)
+        move(CGPoint(x: screen.maxX - 20, y: screen.midY))
+        precondition(d.config.edge == .right && d.window.frame.maxX == screen.maxX - 6)
+        d.center()
+        precondition(d.config.fraction == 0.5)
+        prefs.config.small = true
+        prefs.config.filter = .alerts
+        precondition(d.buttons.count == 1 && d.window.frame.width == 54)
+        prefs.config.autoHide = true
+        d.tuck()
+        precondition(d.window.frame.width == 16)
+        d.reveal()
+        precondition(d.window.frame.width == 54)
+        toggleDock()
+        precondition(!d.window.isVisible)
+        toggleDock()
+        precondition(d.window.isVisible)
+        prefs.config = DockConfig()
+        model.requests = [
+          Request(
+            id: UUID().uuidString, provider: "Claude Code", session: "1", folder: "/dev/storefront",
+            tool: "Bash", input: "echo example", expires: Date().timeIntervalSince1970 + 90,
+            pid: getpid())
+        ]
+        model.combine()
+        d.buttons[0].performClick(nil)
+        precondition(
+          window.isVisible && model.scope == .inbox && model.selected?.key == "1"
+            && model.requests.count == 1)
+        model.requests = []
+        model.normal += (5...12).map {
+          Session(
+            provider: "Codex", key: String($0), title: "Build \($0)", cwd: "/dev/storefront",
+            source: "Codex thread", phase: .running, time: 0)
+        }
+        model.combine()
+        precondition(
+          d.buttons.count == 12 && d.layout.slots <= 6
+            && d.document.bounds.height > d.scroll.frame.height)
+        var selected = ""
+        d.select = { selected = $0.key }
+        d.buttons[8].performClick(nil)
+        precondition(selected == "9")
+        let previous = model.normal
+        model.normal[0].phase = .running
+        model.normal += (13...21).map {
+          Session(
+            provider: "Codex", key: String($0), title: "Build \($0)", cwd: "/dev/relay",
+            source: "Codex thread", phase: .running, time: 0)
+        }
+        model.combine()
+        for small in [false, true] {
+          prefs.config.small = small
+          precondition(d.more.title == "+15" && d.more.showsGrid == !small)
+          precondition(d.more.frame.midX == d.container.bounds.midX)
+          capture(d.container, small ? "OverflowSmall" : "Overflow")
+        }
+        prefs.config.small = false
+        model.normal = previous
+        model.combine()
+        d.more.performClick(nil)
+        precondition(panel.isVisible && panel.frame.maxX < d.window.frame.minX)
+        panel.orderOut(nil)
+        d.gear.performClick(nil)
+        precondition(model.settings && model.dockTab)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in
+          capture(window.attachedSheet!.contentView!, "settings")
+          model.dockTab = false
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in
+            precondition(window.attachedSheet != nil)
+            capture(window.attachedSheet!.contentView!, "connections")
+            print(
+              "PASS dock drag, edges, limits, persistence, closed window, preview, filters, auto-hide, toggle, request review, selection, overflow, switcher and settings"
+            )
+            model.settings = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in
+              precondition(window.attachedSheet == nil)
+              NSApp.terminate(nil)
+            }
+          }
+        }
+      }
+    }
+  }
+#endif
