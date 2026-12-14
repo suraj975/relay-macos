@@ -142,6 +142,14 @@
         d.more.performClick(nil)
         precondition(panel.isVisible && panel.frame.maxX < d.window.frame.minX)
         panel.orderOut(nil)
+        precondition(!d.searchButton.isHidden && d.searchButton.frame.maxY <= d.scroll.frame.minY)
+        d.searchButton.performClick(nil)
+        precondition(panel.isVisible && panel.frame.maxX < d.window.frame.minX)
+        panel.orderOut(nil)
+        d.tuck()
+        d.search()
+        precondition(!d.collapsed && panel.isVisible)
+        panel.orderOut(nil)
         d.gear.performClick(nil)
         precondition(model.settings && model.dockTab)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in
@@ -151,7 +159,7 @@
             precondition(window.attachedSheet != nil)
             capture(window.attachedSheet!.contentView!, "connections")
             print(
-              "PASS dock drag, edges, limits, persistence, closed window, preview, filters, auto-hide, toggle, request review, selection, overflow, switcher and settings"
+              "PASS dock drag, edges, limits, persistence, closed window, preview, filters, auto-hide, toggle, request review, selection, overflow, switcher, dock search and settings"
             )
             model.settings = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in

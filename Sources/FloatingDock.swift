@@ -273,7 +273,7 @@ final class FloatingDock: NSObject {
   let container = DockSurface(), grip = DockGrip(), scroll = NSScrollView(),
     document = FlippedView()
   let gear = RailButton("Dock settings"), more = DockCounter("Show all sessions"),
-    tab = RailButton("Show dock")
+    tab = RailButton("Show dock"), searchButton = RailButton("Search sessions")
   let model: Model, prefs: DockPreferences
   var list = [Session](), buttons = [DockRobot]()
   var config: DockConfig
@@ -319,6 +319,15 @@ final class FloatingDock: NSObject {
     more.target = self
     more.action = #selector(all)
     more.toolTip = "Find a session"
+    searchButton.title = ""
+    searchButton.image = NSImage(
+      systemSymbolName: "magnifyingglass", accessibilityDescription: "Search sessions")
+    searchButton.imagePosition = .imageOnly
+    searchButton.wantsLayer = true
+    searchButton.layer?.cornerRadius = 9
+    searchButton.layer?.backgroundColor = NSColor(white: 1, alpha: 0.07).cgColor
+    searchButton.target = self
+    searchButton.action = #selector(searchClicked)
     tab.title = ""
     tab.target = self
     tab.action = #selector(reveal)
@@ -330,7 +339,7 @@ final class FloatingDock: NSObject {
     scroll.verticalScrollElasticity = .none
     scroll.horizontalScrollElasticity = .none
     scroll.documentView = document
-    for v in [grip, scroll, gear, more, tab] as [NSView] { container.addSubview(v) }
+    for v in [grip, searchButton, scroll, gear, more, tab] as [NSView] { container.addSubview(v) }
     prefs.changed = { [weak self] in self?.applySettings() }
     NotificationCenter.default.addObserver(
       self, selector: #selector(displaysChanged),
@@ -457,12 +466,15 @@ final class FloatingDock: NSObject {
     let target = collapsed ? l.tab : l.expanded
     window.setFrame(target, display: true)
     container.layer?.cornerRadius = collapsed ? 8 : (config.small ? 17 : 21)
-    for v in [grip, scroll, more, gear] as [NSView] { v.isHidden = collapsed }
+    for v in [grip, searchButton, scroll, more, gear] as [NSView] { v.isHidden = collapsed }
     tab.isHidden = !collapsed
     tab.frame = CGRect(x: 5.5, y: 15, width: 5, height: 48)
     tab.layer?.backgroundColor = NSColor(model.waiting.isEmpty ? mint : amber).cgColor
     grip.frame = CGRect(x: 0, y: 0, width: l.width, height: 30)
-    scroll.frame = CGRect(x: 5, y: 30, width: l.row, height: l.row * CGFloat(l.slots))
+    searchButton.frame = CGRect(x: 6, y: 30, width: l.width - 12, height: DockLayout.searchBar - 6)
+    searchButton.toolTip = "Search sessions  " + model.hotkeys.dockSearch.display
+    let top = 30 + DockLayout.searchBar
+    scroll.frame = CGRect(x: 5, y: top, width: l.row, height: l.row * CGFloat(l.slots))
     document.frame = CGRect(x: 0, y: 0, width: l.row, height: l.row * CGFloat(buttons.count))
     for (i, b) in buttons.enumerated() {
       b.frame = CGRect(x: 0, y: CGFloat(i) * l.row, width: l.row, height: l.row)
@@ -583,6 +595,12 @@ final class FloatingDock: NSObject {
   @objc func settings() {
     hidePreview()
     openSettings?()
+  }
+  @objc func searchClicked() { search() }
+  /// Opens the session search beside the dock, revealing a tucked dock first.
+  func search() {
+    if collapsed { reveal() }
+    all()
   }
   @objc func all() {
     hidePreview()

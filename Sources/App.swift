@@ -5,7 +5,8 @@ import SwiftUI
 class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
   static let shared = App()
   let model = Model()
-  var window: NSWindow!, panel: NSPanel!, item: NSStatusItem!, hot: EventHotKeyRef?
+  var window: NSWindow!, panel: NSPanel!, item: NSStatusItem!
+  var hot = [ShortcutAction: EventHotKeyRef]()
   var dock: FloatingDock?
   var smoke: URL?
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -272,16 +273,41 @@ class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
       eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(
       GetApplicationEventTarget(),
-      { _, _, _ in
-        App.shared.switcher(false)
+      { _, event, _ in
+        var id = EventHotKeyID()
+        GetEventParameter(
+          event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+          MemoryLayout<EventHotKeyID>.size, nil, &id)
+        App.shared.hotKey(ShortcutAction(rawValue: id.id) ?? .switcher)
         return noErr
       }, 1, &spec, nil, nil)
-    let code = RegisterEventHotKey(
-      UInt32(kVK_Space), UInt32(controlKey | optionKey),
-      EventHotKeyID(signature: 0x5245_4C59, id: 1), GetApplicationEventTarget(), 0, &hot)
-    if code != noErr {
-      model.shortcut = false
-      model.notify("Shortcut unavailable. Use the menu bar.")
+    model.onHotKeys = { [weak self] in self?.registerHotKeys() }
+    registerHotKeys()
+  }
+  /// (Re)registers every configured shortcut. A shortcut another app already
+  /// owns fails here; the switcher then falls back to the menu bar.
+  func registerHotKeys() {
+    for ref in hot.values { UnregisterEventHotKey(ref) }
+    hot = [:]
+    var failed = [String]()
+    for action in ShortcutAction.allCases {
+      let hk = model.hotkeys[action]
+      var ref: EventHotKeyRef?
+      let code = RegisterEventHotKey(
+        hk.code, hk.mods, EventHotKeyID(signature: 0x5245_4C59, id: action.rawValue),
+        GetApplicationEventTarget(), 0, &ref)
+      if code == noErr, let ref { hot[action] = ref } else { failed.append(hk.display) }
+    }
+    model.shortcut = hot[.switcher] != nil
+    if !failed.isEmpty {
+      model.notify("Shortcut unavailable: " + failed.joined(separator: ", "))
+    }
+  }
+  func hotKey(_ action: ShortcutAction) {
+    switch action {
+    case .switcher: switcher(false)
+    case .dockSearch:
+      if let dock, dock.config.enabled { dock.search() } else { switcher(false) }
     }
   }
   func applicationWillTerminate(_ notification: Notification) {

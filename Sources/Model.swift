@@ -82,6 +82,7 @@ final class Model: ObservableObject {
   let dockPrefs = DockPreferences()
   @Published var dockTab = false
   @Published var settings = false
+  @Published var shortcutsTab = false
   @Published var skillsSheet = false
   @Published var welcome = false
   func finishWelcome() {
@@ -93,6 +94,14 @@ final class Model: ObservableObject {
   @Published var focus = 0
   @Published var arrived = [String: Double]()
   @Published var shortcut = true
+  @Published var hotkeys = HotKeys.read(.standard) {
+    didSet {
+      guard hotkeys != oldValue else { return }
+      hotkeys.save(.standard)
+      onHotKeys?()
+    }
+  }
+  var onHotKeys: (() -> Void)?
   var catalog = Catalog(), busy = false
   let liveQueue = DispatchQueue(label: "relay.live", qos: .userInitiated)
   let historyQueue = DispatchQueue(label: "relay.history", qos: .utility)

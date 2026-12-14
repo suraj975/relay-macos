@@ -35,7 +35,7 @@ Give a coding agent with access to your Mac this prompt.
 1. Open Claude Code or Codex and sign in there if needed. Relay detects supported local sessions automatically. You can also use Relay with just a terminal.
 2. Choose **Open Overview**. Waiting sessions rise to the top. Click **↗** to open one in its original app where supported.
 3. Drag the dotted grip to move the dock up, down or across displays. Hover for details. Choose **Settings → Floating dock** to adjust labels, filters, animation and auto-hide.
-4. Press **Control + Option + Space** from any app to search sessions. Close the window to keep Relay running or press **⌘Q** to quit.
+4. Press **Control + Option + Space** from any app to search sessions, or click the magnifying glass at the top of the dock (**Control + Option + F**). Change either shortcut under **Settings → Shortcuts**. Close the window to keep Relay running or press **⌘Q** to quit.
 
 **Optional approvals.** Use Settings → Connections to enable each provider separately. Relay backs up and edits the default provider’s hook configuration. Restart the provider and review any trust prompts. Only eligible manual requests appear in Relay. Codex’s automatic reviewer remains in control of automatic requests. Use **↗** to return a request without deciding, or **Allow once** or **Deny** after reviewing the full input. Unanswered requests return to the provider after 90 seconds. Answer questions in the original app.
 

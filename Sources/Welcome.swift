@@ -67,7 +67,7 @@ struct Welcome: View {
       }
       Divider()
       HStack {
-        Text("⌃ ⌥ Space   Open the switcher").foregroundStyle(dim).opacity(m.shortcut ? 1 : 0)
+        Text(m.hotkeys.switcher.display + "   Open the switcher").foregroundStyle(dim).opacity(m.shortcut ? 1 : 0)
         Spacer()
         Button("Open Overview") {
           m.mode = .studio
