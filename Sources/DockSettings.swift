@@ -7,16 +7,31 @@ struct RelaySettings: View {
       HStack {
         Mark()
         Spacer()
-        Picker("", selection: $m.dockTab) {
-          Text("Connections").tag(false)
-          Text("Floating dock").tag(true)
-        }.pickerStyle(.segmented).frame(width: 276).labelsHidden()
+        Picker(
+          "",
+          selection: Binding(
+            get: { m.shortcutsTab ? 2 : (m.dockTab ? 1 : 0) },
+            set: {
+              m.shortcutsTab = $0 == 2
+              m.dockTab = $0 == 1
+            })
+        ) {
+          Text("Connections").tag(0)
+          Text("Floating dock").tag(1)
+          Text("Shortcuts").tag(2)
+        }.pickerStyle(.segmented).frame(width: 340).labelsHidden()
         Spacer()
         Button("Done") { m.settings = false }.keyboardShortcut(.cancelAction)
       }.padding(20)
       Divider()
-      if m.dockTab { DockSettings(prefs: m.dockPrefs) } else { Connections(m: m) }
-    }.frame(width: 530).background(bg).preferredColorScheme(.dark)
+      if m.shortcutsTab {
+        ShortcutSettings(m: m)
+      } else if m.dockTab {
+        DockSettings(prefs: m.dockPrefs)
+      } else {
+        Connections(m: m)
+      }
+    }.onDisappear { m.shortcutsTab = false }.frame(width: 530).background(bg).preferredColorScheme(.dark)
   }
 }
 

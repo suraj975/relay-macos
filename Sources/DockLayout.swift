@@ -43,8 +43,10 @@ struct DockLayout {
   let count: Int
   var row: CGFloat { prefs.small ? 44 : 72 }
   var width: CGFloat { row + 10 }
-  var slots: Int { min(count, 6, max(1, Int((screen.height - 132) / row))) }
-  var height: CGFloat { CGFloat(slots) * row + 103 }
+  /// Height of the search button between the grip and the session list.
+  static let searchBar: CGFloat = 32
+  var slots: Int { min(count, 6, max(1, Int((screen.height - 132 - Self.searchBar) / row))) }
+  var height: CGFloat { CGFloat(slots) * row + 103 + Self.searchBar }
   var travel: CGFloat { max(0, screen.height - height - 16) }
   var expanded: CGRect {
     let x = prefs.edge == .left ? screen.minX + 6 : screen.maxX - width - 6

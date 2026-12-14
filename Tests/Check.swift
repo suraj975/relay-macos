@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Foundation
 
 @main struct Check {
@@ -77,6 +78,20 @@ import Foundation
     sample.phase = .waiting
     precondition(DockFilter.alerts.includes(sample, now: stampNow))
     print("PASS: secondary display, both dock edges, clamping, sizes, overflow and filters")
+    var keys = HotKeys()
+    precondition(keys.switcher.display == "⌃ ⌥ Space" && keys.dockSearch.display == "⌃ ⌥ F")
+    precondition(keys.conflict(keys.switcher, except: .dockSearch) == .switcher)
+    precondition(keys.conflict(keys.switcher, except: .switcher) == nil)
+    precondition(!HotKey(code: 3, mods: UInt32(shiftKey), key: "F").valid)
+    precondition(HotKey(code: 40, mods: UInt32(cmdKey | shiftKey), key: "K").display == "⇧ ⌘ K")
+    precondition(HotKey.name(code: 49, characters: " ") == "Space")
+    precondition(HotKey.name(code: 0, characters: "a") == "A")
+    keys.dockSearch = HotKey(code: 40, mods: UInt32(cmdKey | optionKey), key: "K")
+    let keyStore = UserDefaults(suiteName: "relay.check.\(getpid())")!
+    keys.save(keyStore)
+    precondition(HotKeys.read(keyStore) == keys)
+    keyStore.removePersistentDomain(forName: "relay.check.\(getpid())")
+    print("PASS: shortcut defaults, display, validation, conflicts and persistence")
     var archivedCodex = Session(
       provider: "Codex", key: "019f279e-a9a3-77a3-871c-8ba9aee7cb7f", title: "Old", cwd: "/tmp/it's",
       source: "Codex archive", phase: .saved, time: 0)

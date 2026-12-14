@@ -17,6 +17,9 @@ Existing users can open **Relay → Welcome to Relay…** at any time. Put Relay
 | Shortcut | Result |
 |---|---|
 | Control + Option + Space | Open the floating switcher from any app. Type a project, title, terminal, session ID or provider. Use arrows and Return. |
+| Control + Option + F | Search sessions beside the floating dock (also the magnifying glass at the top of the dock). |
+
+Both global shortcuts can be changed under **Settings → Shortcuts**. A shortcut needs Control, Option or Command.
 | ⌘1 | Minimal. This view also opens from the waveform in the menu bar. |
 | ⌘2 | Professional. Inspect a session, double-click to open it or review the inbox. |
 | ⌘3 | Enter Studio. Choose a tab at the top or use one of the next three shortcuts. |

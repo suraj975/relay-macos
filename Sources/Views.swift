@@ -294,7 +294,7 @@ struct Dashboard: View {
             }
           }
           Spacer()
-          Text(m.shortcut ? "Switcher  ⌃ ⌥ Space" : "Use the menu bar").foregroundStyle(dim)
+          Text(m.shortcut ? "Switcher  " + m.hotkeys.switcher.display : "Use the menu bar").foregroundStyle(dim)
         }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 20).frame(height: 36)
       }
     }.background(bg).foregroundStyle(.white).preferredColorScheme(.dark).frame(
