@@ -102,6 +102,14 @@ final class Model: ObservableObject {
     }
   }
   var onHotKeys: (() -> Void)?
+  /// True from a manual refresh until the full history has been re-read.
+  @Published var refreshing = false
+  /// Manual refresh: re-reads live sessions and the full history now instead
+  /// of waiting for the next 60-second history pass.
+  func refreshNow() {
+    refreshing = true
+    refresh(force: true)
+  }
   var catalog = Catalog(), busy = false
   let liveQueue = DispatchQueue(label: "relay.live", qos: .userInitiated)
   let historyQueue = DispatchQueue(label: "relay.history", qos: .utility)
@@ -253,6 +261,10 @@ final class Model: ObservableObject {
           indexing = false
           nextIndex = ProcessInfo.processInfo.systemUptime + 60
           nextScan = 0
+          if refreshing {
+            refreshing = false
+            notify("Sessions refreshed")
+          }
         }
       }
     }

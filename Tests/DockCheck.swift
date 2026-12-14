@@ -143,6 +143,11 @@
         precondition(panel.isVisible && panel.frame.maxX < d.window.frame.minX)
         panel.orderOut(nil)
         precondition(!d.searchButton.isHidden && d.searchButton.frame.maxY <= d.scroll.frame.minY)
+        precondition(
+          !d.refreshButton.isHidden && d.refreshButton.frame.minX >= d.searchButton.frame.maxX
+            && d.refreshButton.frame.maxX <= d.container.bounds.maxX)
+        d.refreshButton.performClick(nil)
+        precondition(model.refreshing)
         d.searchButton.performClick(nil)
         precondition(panel.isVisible && panel.frame.maxX < d.window.frame.minX)
         panel.orderOut(nil)
@@ -159,7 +164,7 @@
             precondition(window.attachedSheet != nil)
             capture(window.attachedSheet!.contentView!, "connections")
             print(
-              "PASS dock drag, edges, limits, persistence, closed window, preview, filters, auto-hide, toggle, request review, selection, overflow, switcher, dock search and settings"
+              "PASS dock drag, edges, limits, persistence, closed window, preview, filters, auto-hide, toggle, request review, selection, overflow, switcher, dock search, refresh and settings"
             )
             model.settings = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in

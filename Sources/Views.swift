@@ -220,7 +220,7 @@ struct Dashboard: View {
           }.labelsHidden().pickerStyle(.segmented).frame(width: 312)
           Spacer()
           Button {
-            m.refresh(force: true)
+            m.refreshNow()
           } label: {
             Image(systemName: "arrow.clockwise")
           }.help("Refresh · ⌘R").keyboardShortcut("r")
@@ -259,6 +259,7 @@ struct Dashboard: View {
                 }.buttonStyle(.plain)
               }
             }.padding(9).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+            RefreshButton(m: m)
             Picker("", selection: $m.provider) {
               Text("All providers").tag("")
               ForEach(m.providers, id: \.self) { Text($0).tag($0) }
@@ -341,5 +342,22 @@ struct Dashboard: View {
           minWidth: 405, maxWidth: .infinity)
       }
     }
+  }
+}
+
+/// Re-reads all sessions and history now. Spins until the history pass ends.
+struct RefreshButton: View {
+  @ObservedObject var m: Model
+  var body: some View {
+    Button {
+      m.refreshNow()
+    } label: {
+      Image(systemName: "arrow.clockwise").foregroundStyle(dim)
+        .rotationEffect(.degrees(m.refreshing ? 360 : 0))
+        .animation(
+          m.refreshing ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default,
+          value: m.refreshing)
+    }.buttonStyle(.plain).disabled(m.refreshing).help("Refresh sessions")
+      .accessibilityLabel("Refresh sessions")
   }
 }
