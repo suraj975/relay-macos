@@ -86,10 +86,33 @@ struct Session: Identifiable, Equatable {
   var id: String { provider + "|" + key }
   var project: String { cwd.isEmpty ? source : URL(fileURLWithPath: cwd).lastPathComponent }
   var live: Bool { phase != .saved && phase != .offline && phase != .done }
+  /// Archived in Claude Desktop or Codex; the transcript itself is kept.
+  var archived: Bool { source == "Desktop archive" || source == "Codex archive" }
+  /// Shell command that continues this session in a terminal, if the provider has one.
+  var resumeCommand: String? {
+    guard UUID(uuidString: key) != nil else { return nil }
+    let q: (String) -> String = { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+    let dir = cwd.hasPrefix("/") ? "cd -- " + q(cwd) + " && " : ""
+    switch provider {
+    case "Claude Code":
+      let root =
+        detail.hasPrefix("/") && detail != home.path + "/.claude"
+        ? "CLAUDE_CONFIG_DIR=" + q(detail) + " " : ""
+      return dir + root + "claude --resume " + key
+    case "Codex": return dir + "codex resume " + key
+    default: return nil
+    }
+  }
   var search: String {
     [provider, key, title, cwd, source, phase.rawValue, pane, tty, desktop].joined(separator: " ")
   }
 }
+/// Escapes a value for use inside a double-quoted AppleScript string.
+func appleScriptString(_ s: String) -> String {
+  "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    + "\""
+}
+
 struct Proc {
   var pid: Int, parent: Int, group: Int, front: Int, tty: String, name: String
   static func list() -> [Int: Proc] {

@@ -15,6 +15,7 @@ enum Scope: String, CaseIterable {
   case inbox = "Inbox"
   case past = "History"
   case all = "All"
+  case archived = "Archived"
 }
 extension Phase {
   var color: Color {
@@ -81,6 +82,7 @@ final class Model: ObservableObject {
   let dockPrefs = DockPreferences()
   @Published var dockTab = false
   @Published var settings = false
+  @Published var skillsSheet = false
   @Published var welcome = false
   func finishWelcome() {
     FirstLaunch.finish(.standard)
@@ -145,6 +147,7 @@ final class Model: ObservableObject {
     case .inbox: items = waiting
     case .past: items = sessions.filter { !$0.live }
     case .all: items = sessions
+    case .archived: items = sessions.filter(\.archived)
     }
     return items.filter {
       (provider.isEmpty || $0.provider == provider)
@@ -431,13 +434,8 @@ final class Model: ObservableObject {
       link("codex://threads/" + s.key)
     } else if !s.link.isEmpty {
       link(s.link)
-    } else if s.provider == "Claude Code" && s.pid == 0, UUID(uuidString: s.key) != nil {
-      let q: (String) -> String = { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-      let dir = s.cwd.hasPrefix("/") ? "cd -- " + q(s.cwd) + " && " : ""
-      let root =
-        s.detail.hasPrefix("/") && s.detail != home.path + "/.claude"
-        ? "CLAUDE_CONFIG_DIR=" + q(s.detail) + " " : ""
-      copy(dir + root + "claude --resume " + s.key)
+    } else if s.provider == "Claude Code" && s.pid == 0, let cmd = s.resumeCommand {
+      copy(cmd)
     } else if s.action == "Jump to terminal", valid(s.tty) {
       let script =
         s.host == "Terminal"
