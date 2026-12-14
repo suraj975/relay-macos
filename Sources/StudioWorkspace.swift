@@ -305,13 +305,14 @@ struct StudioWorkspace: View {
         }
       }.padding(.horizontal, 11).frame(width: width > 1100 ? 213 : 143, height: 35).studioBox(
         .black.opacity(0.22), radius: 10)
+      RefreshButton(m: m)
       Menu {
         Button("All providers") { source = "" }
         ForEach(
           Array(Set(m.activity.tracks.values.map { $0.session.provider })).sorted(), id: \.self
         ) { p in Button(p) { source = p } }
         Divider()
-        Button("Refresh") { m.refresh(force: true) }.keyboardShortcut("r")
+        Button("Refresh") { m.refreshNow() }.keyboardShortcut("r")
       } label: {
         Image(
           systemName: source.isEmpty

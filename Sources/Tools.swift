@@ -54,6 +54,7 @@ struct Mini: View {
         } label: {
           Label("\(m.waiting.count)", systemImage: "tray.fill").foregroundStyle(amber)
         }.buttonStyle(.plain)
+        RefreshButton(m: m)
       }.frame(height: 44).padding(.horizontal, 8)
       Divider()
       if list.isEmpty {
