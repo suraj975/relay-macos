@@ -33,6 +33,10 @@ struct Row: View {
         Text(s.provider + "  ·  " + s.project).foregroundStyle(dim).lineLimit(1)
       }
       Spacer(minLength: 6)
+      if s.archived {
+        Image(systemName: "archivebox").foregroundStyle(dim).help(s.source)
+          .accessibilityLabel("Archived")
+      }
       StateLabel(phase: s.phase).fixedSize()
     }.padding(.horizontal, 11).frame(height: 62).background(
       chosen ? mint.opacity(0.13) : Color.white.opacity(hover ? 0.07 : 0),
@@ -132,6 +136,20 @@ struct SessionInfo: View {
             Image(systemName: "folder")
           }.help("Open folder")
         }
+        if s.resumeCommand != nil {
+          Button {
+            m.resumeInTerminal(s)
+          } label: {
+            Image(systemName: "terminal")
+          }.help("Resume in Terminal")
+        }
+        if s.archived && s.provider == "Codex" {
+          Button {
+            m.restore(s)
+          } label: {
+            Image(systemName: "tray.and.arrow.up")
+          }.help("Restore from Codex archive")
+        }
         Spacer()
         if let r = m.request(s) {
           Button {
@@ -207,6 +225,11 @@ struct Dashboard: View {
             Image(systemName: "arrow.clockwise")
           }.help("Refresh · ⌘R").keyboardShortcut("r")
           Button {
+            m.skillsSheet = true
+          } label: {
+            Label("Skills", systemImage: "sparkles")
+          }.help("Claude Code and Codex skills")
+          Button {
             m.dockTab = true
             m.settings = true
           } label: {
@@ -244,7 +267,7 @@ struct Dashboard: View {
               ForEach(Scope.allCases, id: \.self) { v in
                 Text(v == .inbox ? "Inbox \(m.waiting.count)" : v.rawValue).tag(v)
               }
-            }.labelsHidden().pickerStyle(.segmented).frame(width: 295)
+            }.labelsHidden().pickerStyle(.segmented).frame(width: 380)
           }.padding(.horizontal, 20).frame(height: 56)
           Divider()
           if m.loading {
@@ -281,6 +304,7 @@ struct Dashboard: View {
       Welcome(m: m)
     }
     .sheet(isPresented: $m.settings) { RelaySettings(m: m) }
+    .sheet(isPresented: $m.skillsSheet) { SkillsView(m: m) }
     .onChange(of: m.scope) { _, _ in m.page = 0 }
     .onChange(of: m.query) { _, _ in m.page = 0 }
     .onChange(of: m.provider) { _, _ in m.page = 0 }
@@ -290,8 +314,10 @@ struct Dashboard: View {
     let list = m.shown
     if list.isEmpty {
       ContentUnavailableView(
-        m.scope == .inbox ? "Inbox clear" : "No matching sessions",
-        systemImage: m.scope == .inbox ? "checkmark.circle" : "magnifyingglass",
+        m.scope == .inbox
+          ? "Inbox clear" : (m.scope == .archived ? "No archived sessions" : "No matching sessions"),
+        systemImage: m.scope == .inbox
+          ? "checkmark.circle" : (m.scope == .archived ? "archivebox" : "magnifyingglass"),
         description: Text("Try another filter or open Connections.")
       ).frame(maxWidth: .infinity, maxHeight: .infinity)
     } else {

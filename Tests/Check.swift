@@ -77,6 +77,35 @@ import Foundation
     sample.phase = .waiting
     precondition(DockFilter.alerts.includes(sample, now: stampNow))
     print("PASS: secondary display, both dock edges, clamping, sizes, overflow and filters")
+    var archivedCodex = Session(
+      provider: "Codex", key: "019f279e-a9a3-77a3-871c-8ba9aee7cb7f", title: "Old", cwd: "/tmp/it's",
+      source: "Codex archive", phase: .saved, time: 0)
+    precondition(archivedCodex.archived)
+    precondition(
+      archivedCodex.resumeCommand
+        == "cd -- '/tmp/it'\\''s' && codex resume 019f279e-a9a3-77a3-871c-8ba9aee7cb7f")
+    archivedCodex.source = "Codex thread"
+    precondition(!archivedCodex.archived)
+    let desktop = Session(
+      provider: "Claude Code", key: "60b1d32e-88f2-4a05-ba10-7958c9e9720d", title: "D", cwd: "",
+      source: "Desktop archive", phase: .saved, time: 0, desktop: "local_x")
+    precondition(desktop.archived && desktop.resumeCommand == "claude --resume " + desktop.key)
+    precondition(sample.resumeCommand == nil && !sample.archived)
+    precondition(appleScriptString("a \"b\" \\c") == "\"a \\\"b\\\" \\\\c\"")
+    let skillRoot = tmp.appendingPathComponent("skill-home")
+    for (dir, body) in [
+      (".claude/skills/alpha", "---\nname: alpha\ndescription: \"Quoted: with colon\"\n---\n# A"),
+      (".claude/skills/no-header", "# none"),
+      (".codex/skills/beta", "---\nname: beta\ndescription: plain\n---\n"),
+    ] {
+      let d = skillRoot.appendingPathComponent(dir)
+      try! fm.createDirectory(at: d, withIntermediateDirectories: true)
+      try! Data(body.utf8).write(to: d.appendingPathComponent("SKILL.md"))
+    }
+    let skills = SkillIndex.scan(projects: [], home: skillRoot)
+    precondition(skills.map(\.name) == ["alpha", "no-header", "beta"])
+    precondition(skills[0].summary == "Quoted: with colon" && skills[2].provider == "Codex")
+    print("PASS: archived sessions, terminal resume commands, AppleScript quoting and skill index")
     var log = ActivityLog()
     sample.phase = .running
     sample.cwd = "/alpha/work"
