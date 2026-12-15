@@ -104,6 +104,16 @@ final class Model: ObservableObject {
   var onHotKeys: (() -> Void)?
   /// True from a manual refresh until the full history has been re-read.
   @Published var refreshing = false
+  /// Show helper agents that Codex threads spawn. Off by default.
+  @Published var showSubagents = UserDefaults.standard.bool(forKey: "showCodexSubagents") {
+    didSet {
+      guard showSubagents != oldValue else { return }
+      UserDefaults.standard.set(showSubagents, forKey: "showCodexSubagents")
+      let on = showSubagents
+      queue.async { [self] in catalog.showSubagents = on }
+      refreshNow()
+    }
+  }
   /// Manual refresh: re-reads live sessions and the full history now instead
   /// of waiting for the next 60-second history pass.
   func refreshNow() {
@@ -224,6 +234,8 @@ final class Model: ObservableObject {
     beginUpdates()
   }
   func beginUpdates() {
+    let on = showSubagents
+    queue.async { [self] in catalog.showSubagents = on }
     let clock = DispatchSource.makeTimerSource(queue: .main)
     clock.schedule(deadline: .now(), repeating: .milliseconds(200), leeway: .milliseconds(20))
     clock.setEventHandler { [weak self] in self?.tick() }

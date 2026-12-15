@@ -120,6 +120,14 @@ import Foundation
     let skills = SkillIndex.scan(projects: [], home: skillRoot)
     precondition(skills.map(\.name) == ["alpha", "no-header", "beta"])
     precondition(skills[0].summary == "Quoted: with colon" && skills[2].provider == "Codex")
+    let spawned = codexSubagent(
+      #"{"subagent":{"thread_spawn":{"parent_thread_id":"01a0c30f-e819-7eb2-8401-f833ad4f8850","depth":1,"agent_path":"/root/x","agent_nickname":"Fermat","agent_role":null}}}"#
+    )
+    precondition(
+      spawned?.parent == "01a0c30f-e819-7eb2-8401-f833ad4f8850" && spawned?.nickname == "Fermat"
+        && spawned?.role == "")
+    precondition(codexSubagent(#"{"subagent":{"other":"guardian"}}"#) == nil)
+    precondition(codexSubagent("vscode") == nil && codexSubagent("cli") == nil)
     print("PASS: archived sessions, terminal resume commands, AppleScript quoting and skill index")
     var log = ActivityLog()
     sample.phase = .running
