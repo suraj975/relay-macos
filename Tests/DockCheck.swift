@@ -25,10 +25,11 @@
         let original = model.normal
         let five: [Phase] = [.waiting, .running, .idle, .done, .failed]
         prefs.config.animate = false
+        let now = Date().timeIntervalSince1970
         model.normal = five.enumerated().map { i, phase in
           Session(
             provider: "Claude Code", key: "sample-\(i)", title: "Example", cwd: "/dev/storefront",
-            source: "Demo", phase: phase, time: Date().timeIntervalSince1970)
+            source: "Demo", phase: phase, time: now - Double(i))
         }
         model.combine()
         for small in [false, true] {
@@ -42,7 +43,10 @@
         let sameButton = d.buttons[0]
         for phase in five {
           model.normal[0].phase = phase
+          model.normal[1].time += 10
           model.combine()
+          let picker = Mini(m: model, close: {}, panel: true)
+          precondition(picker.matches.map(\.id) == d.buttons.map { $0.session.id })
           precondition(
             d.buttons[0] === sameButton && sameButton.session.phase == phase
               && sameButton.clockTime == 0)
@@ -120,8 +124,9 @@
             && d.document.bounds.height > d.scroll.frame.height)
         var selected = ""
         d.select = { selected = $0.key }
+        let expected = d.buttons[8].session.key
         d.buttons[8].performClick(nil)
-        precondition(selected == "9")
+        precondition(selected == expected)
         let previous = model.normal
         model.normal[0].phase = .running
         model.normal += (13...21).map {

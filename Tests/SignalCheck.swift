@@ -50,7 +50,7 @@
         if let b = d.buttons.first(where: { $0.session.key == "sample" }), b.session.phase == phase
         {
           if phase == .waiting {
-            precondition(d.buttons.first === b && d.window.isVisible && !d.collapsed)
+            precondition(d.window.isVisible && !d.collapsed)
             precondition(d.document.visibleRect.intersects(b.frame))
             precondition(d.more.title.contains("!"))
           }

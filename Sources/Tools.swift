@@ -9,7 +9,7 @@ struct Mini: View {
   @State var cursor = 0
   @FocusState var focused: Bool
   var matches: [Session] {
-    query.isEmpty ? m.live : m.sessions.filter { $0.search.localizedCaseInsensitiveContains(query) }
+    m.dockOrder.rows(m.sessions, query: query)
   }
   func pick(_ s: Session) {
     close()

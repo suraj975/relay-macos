@@ -400,9 +400,7 @@ final class FloatingDock: NSObject {
       window.orderOut(nil)
       return
     }
-    let now = Date().timeIntervalSince1970
-    let selected = model.sessions.filter { config.filter.includes($0, now: now) }
-    let rows = selected.filter { $0.phase == .waiting } + selected.filter { $0.phase != .waiting }
+    let rows = model.dockOrder.rows(model.sessions, filter: config.filter)
     if !force && rows == list { return }
     let oldWaiting = Dictionary(
       uniqueKeysWithValues: list.filter { $0.phase == .waiting }.map {
@@ -507,7 +505,7 @@ final class FloatingDock: NSObject {
     container.needsDisplay = true
     more.layer?.backgroundColor = tint.withAlphaComponent(0.12).cgColor
     more.showsGrid = !config.small && waiting == 0
-    let symbol = list.first?.question != nil ? "?" : "!"
+    let symbol = list.first(where: { $0.phase == .waiting })?.question != nil ? "?" : "!"
     more.title =
       waiting > 0
       ? "\(symbol)  \(waiting)" : list.count > l.slots ? "+\(list.count-l.slots)" : "All"

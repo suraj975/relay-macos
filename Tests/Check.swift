@@ -85,6 +85,32 @@ import Foundation
     sample.phase = .waiting
     precondition(DockFilter.alerts.includes(sample, now: stampNow))
     print("PASS: secondary display, both dock edges, clamping, sizes, overflow and filters")
+    var order = DockOrder()
+    var newer = sample, older = sample
+    newer.key = "newer"
+    older.key = "older"
+    older.time -= 60
+    newer.phase = .running
+    older.phase = .running
+    order.update([older, newer], now: stampNow)
+    newer.phase = .done
+    older.time += 100
+    order.update([older, newer], now: stampNow + 40)
+    let both = [older, newer]
+    precondition(order.rows(both, now: stampNow + 40) == [newer, older])
+    precondition(order.rows(both, query: "Demo") == [newer, older])
+    precondition(order.rows(both, filter: .active) == [older])
+    precondition(order.rows(both, now: stampNow + 1800) == [older])
+    precondition(order.rows(both, query: "Finished", now: stampNow + 1800) == [newer])
+    for phase in [Phase.waiting, .running, .idle] {
+      older.phase = phase
+      order.update([older, newer], now: stampNow + 41)
+      precondition(order.rows([older, newer], now: stampNow + 41).first == newer)
+    }
+    older.phase = .running
+    order.update([newer, older], now: stampNow + 42)
+    precondition(order.rows([newer, older], now: stampNow + 42).first == older)
+    print("PASS: stable dock and quick search order through completion, streaming and resume")
     var keys = HotKeys()
     precondition(keys.switcher.display == "⌃ ⌥ Space" && keys.dockSearch.display == "⌃ ⌥ F")
     precondition(keys.conflict(keys.switcher, except: .dockSearch) == .switcher)

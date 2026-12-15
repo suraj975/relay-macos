@@ -17,6 +17,38 @@ enum DockFilter: String, Codable, CaseIterable {
   }
 }
 
+/// Keep a turn in one slot through streaming, requests and completion.
+/// Provider timestamps seed the initial order. A fresh run renews the slot.
+struct DockOrder {
+  private var uses: [String: (phase: Phase, time: Double)] = [:]
+
+  mutating func update(_ sessions: [Session], now: Double = Date().timeIntervalSince1970) {
+    var next: [String: (phase: Phase, time: Double)] = [:]
+    for s in sessions where s.live || s.phase == .done {
+      let old = uses[s.id]
+      let resumed = s.phase == .running && old != nil && old?.phase != .running
+        && old?.phase != .waiting
+      let initial = s.time > 0 || uses.isEmpty ? s.time : now
+      next[s.id] = (s.phase, resumed ? now : old?.time ?? initial)
+    }
+    uses = next
+  }
+
+  func rows(
+    _ sessions: [Session], filter: DockFilter = .all, query: String = "",
+    now: Double = Date().timeIntervalSince1970
+  ) -> [Session] {
+    let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    return sessions.filter {
+      term.isEmpty ? filter.includes($0, now: now) : $0.search.localizedCaseInsensitiveContains(term)
+    }.sorted { a, b in
+      let left = uses[a.id]?.time ?? a.time
+      let right = uses[b.id]?.time ?? b.time
+      return left == right ? a.id < b.id : left > right
+    }
+  }
+}
+
 struct DockConfig: Codable, Equatable {
   var enabled = true, autoHide = false, small = false, animate = true
   var edge = DockEdge.right

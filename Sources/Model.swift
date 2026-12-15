@@ -65,6 +65,7 @@ final class Model: ObservableObject {
     didSet { UserDefaults.standard.set(studioTab.rawValue, forKey: "studioTab") }
   }
   @Published var activity = ActivityLog()
+  private(set) var dockOrder = DockOrder()
   @Published var sessions = [Session]()
   @Published var requests = [Request]()
   @Published var warnings = [String]()
@@ -391,6 +392,7 @@ final class Model: ObservableObject {
       notify((s.phase == .waiting ? "Needs you  ·  " : "New session  ·  ") + s.title)
       if s.phase == .waiting { NSApp.requestUserAttention(.informationalRequest) }
     }
+    dockOrder.update(list)
     sessions = list
     onStatus?()
   }
