@@ -1,4 +1,5 @@
 import SwiftUI
+import ApplicationServices
 
 struct Mini: View {
   @ObservedObject var m: Model
@@ -124,6 +125,18 @@ struct Connections: View {
         }
       }.toggleStyle(.switch).tint(mint)
       Divider()
+      HStack {
+        Text("Restore minimized windows").font(.headline)
+        Spacer()
+        if AXIsProcessTrusted() {
+          Text("Accessibility enabled").foregroundStyle(mint)
+        } else {
+          Button("Enable Accessibility…") {
+            let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+          }.help("Optional. Let Relay raise the selected window on its existing display.")
+        }
+      }
       Text("Permission requests").font(.headline)
       Text(
         "Relay handles manual approvals for up to 90 seconds. Codex handles “Approve for me” itself. Use ↗ to return a request to the original app."

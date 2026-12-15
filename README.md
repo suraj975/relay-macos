@@ -37,6 +37,8 @@ Give a coding agent with access to your Mac this prompt.
 3. Drag the dotted grip to move the dock up, down or across displays. Hover for details. Choose **Settings → Floating dock** to adjust labels, filters, animation and auto-hide.
 4. Press **Control + Option + Space** from any app to search sessions, or click the magnifying glass at the top of the dock (**Control + Option + F**). Change either shortcut under **Settings → Shortcuts**. Close the window to keep Relay running or press **⌘Q** to quit.
 
+**Window focus.** Opening a session brings the provider forward on its existing display. Relay uses the registered app for Claude and Codex links and checks the pane identity before selecting it in Herdr. If a window stays minimized, use **Settings → Connections → Enable Accessibility** to let Relay restore and raise the selected window. Without this permission, Relay relies on the provider and the macOS reopen action. Relay leaves window positions unchanged.
+
 **Optional approvals.** Use Settings → Connections to enable each provider separately. Relay backs up and edits the default provider’s hook configuration. Restart the provider and review any trust prompts. Only eligible manual requests appear in Relay. Codex’s automatic reviewer remains in control of automatic requests. Use **↗** to return a request without deciding, or **Allow once** or **Deny** after reviewing the full input. Unanswered requests return to the provider after 90 seconds. Answer questions in the original app.
 
 <br clear="right">

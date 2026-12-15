@@ -439,32 +439,63 @@ final class Model: ObservableObject {
       return
     }
   }
-  func jump(_ s: Session) {
-    if !s.pane.isEmpty {
-      queue.async { [self] in
-        guard let (shell, fg) = paneInfo(s.pane), [shell, fg].contains(s.pid) else {
-          DispatchQueue.main.async {
-            self.notify("Pane changed. Refreshing…")
-            self.refresh(force: true)
-          }
-          return
-        }
-        let ok =
-          command(ha, ["do", "pane.focus", "--terminal", s.pane]).flatMap(json)?["ok"] as? Bool
-          == true
+  private let windowFocus = WindowFocus()
+  private let navigation = DispatchQueue(label: "relay.navigation", qos: .userInitiated)
+
+  private func selectPane(_ s: Session, token: Int, attempts: Int = 0) {
+    guard windowFocus.current == token else { return }
+    navigation.async { [self] in
+      guard let (shell, fg) = paneInfo(s.pane), [shell, fg].contains(s.pid) else {
         DispatchQueue.main.async {
-          if ok {
-            NSRunningApplication.runningApplications(withBundleIdentifier: "dev.herdr.app").first?
-              .activate(options: [])
-          } else {
-            self.notify("Open Herdr and try again. Pane " + s.pane)
+          guard self.windowFocus.current == token else { return }
+          self.notify("Pane changed. Refreshing…")
+          self.refresh(force: true)
+        }
+        return
+      }
+      let ok = command(ha, ["do", "pane.focus", "--terminal", s.pane])
+        .flatMap(json)?["ok"] as? Bool == true
+      DispatchQueue.main.async {
+        guard self.windowFocus.current == token else { return }
+        let app = NSRunningApplication.runningApplications(withBundleIdentifier: "dev.herdr.app").first
+        if ok, let app {
+          self.windowFocus.raise(app, title: s.title, token: token)
+        } else if attempts > 0 {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            self.selectPane(s, token: token, attempts: attempts - 1)
           }
+        } else {
+          self.notify("Could not focus the Herdr pane. Try refreshing sessions.")
         }
       }
-    } else if s.desktop.hasPrefix("local_"), valid(s.desktop) {
-      link("claude://claude.ai/epitaxy/" + s.desktop)
-    } else if s.provider == "Codex", UUID(uuidString: s.key) != nil {
-      link("codex://threads/" + s.key)
+    }
+  }
+
+  func jump(_ s: Session) {
+    let token = windowFocus.begin()
+    if !s.pane.isEmpty {
+      let id = "dev.herdr.app"
+      if NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty,
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+      {
+        NSWorkspace.shared.openApplication(at: url, configuration: .init()) { app, _ in
+          DispatchQueue.main.async {
+            guard self.windowFocus.current == token else { return }
+            guard app != nil else { self.notify("Unable to open Herdr"); return }
+            self.selectPane(s, token: token, attempts: 3)
+          }
+        }
+      } else {
+        selectPane(s, token: token)
+      }
+    } else if s.desktop.hasPrefix("local_"), valid(s.desktop),
+      let url = URL(string: "claude://claude.ai/epitaxy/" + s.desktop)
+    {
+      windowFocus.open(url, title: s.title, token: token) { self.notify("Could not open Claude") }
+    } else if s.provider == "Codex", UUID(uuidString: s.key) != nil,
+      let url = URL(string: "codex://threads/" + s.key)
+    {
+      windowFocus.open(url, title: s.title, token: token) { self.notify("Could not open Codex") }
     } else if !s.link.isEmpty {
       link(s.link)
     } else if s.provider == "Claude Code" && s.pid == 0, let cmd = s.resumeCommand {
@@ -477,6 +508,7 @@ final class Model: ObservableObject {
           repeat with w in windows
             repeat with t in tabs of w
               if tty of t is "/dev/\(s.tty)" then
+                if miniaturized of w then set miniaturized of w to false
                 set selected tab of w to t
                 set index of w to 1
                 activate
@@ -493,6 +525,7 @@ final class Model: ObservableObject {
             repeat with t in tabs of w
               repeat with s in sessions of t
                 if tty of s is "/dev/\(s.tty)" then
+                  if miniaturized of w then set miniaturized of w to false
                   select w
                   select t
                   select s
@@ -505,7 +538,7 @@ final class Model: ObservableObject {
         end tell
         return false
         """
-      queue.async {
+      navigation.async {
         let match = Proc.list()[s.pid]?.tty == s.tty
         let d = match ? command("/usr/bin/osascript", ["-e", script], timeout: 30) : nil
         if d == nil || String(decoding: d!, as: UTF8.self).hasPrefix("false") {
@@ -521,7 +554,7 @@ final class Model: ObservableObject {
         : (s.host.contains("Code") || s.host == "Electron" ? "Visual Studio Code" : s.host)
       if let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == host })
       {
-        app.activate(options: [])
+        windowFocus.raise(app, title: s.title, token: token)
       } else if host == "Antigravity" {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Antigravity.app"))
       } else {

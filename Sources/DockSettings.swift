@@ -29,7 +29,7 @@ struct RelaySettings: View {
       } else if m.dockTab {
         DockSettings(prefs: m.dockPrefs)
       } else {
-        Connections(m: m)
+        ScrollView { Connections(m: m) }.frame(height: 540)
       }
     }.onDisappear { m.shortcutsTab = false }.frame(width: 530).background(bg).preferredColorScheme(.dark)
   }

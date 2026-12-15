@@ -31,6 +31,13 @@ import Foundation
       }
       return
     }
+    let a = SessionWindow(title: "Other", main: true, focused: true, minimized: false)
+    let b = SessionWindow(title: "Project", main: false, focused: false, minimized: true)
+    precondition(SessionWindow.target([a, b], title: "project") == 1)
+    precondition(SessionWindow.target([a, b], title: "Unknown") == 0)
+    precondition(SessionWindow.target([b], title: "Herdr") == 0)
+    precondition(SessionWindow.target([b, b], title: "Project") == nil)
+    precondition(SessionWindow.target([], title: "") == nil)
     let tmp = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(
       UUID().uuidString)
     Inbox.dir = tmp
