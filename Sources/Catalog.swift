@@ -80,6 +80,8 @@ struct Session: Identifiable, Equatable {
   var provider: String, key: String, title: String, cwd: String, source: String, phase: Phase,
     time: Double
   var desktop = "", pane = "", tty = "", host = "", detail = "", link = ""
+  /// Codex thread that spawned this sub-agent; empty for top-level sessions.
+  var parent = ""
   var pid = 0
   var questions = [CodexQuestion]()
   var question: CodexQuestion? { questions.first }
@@ -106,6 +108,15 @@ struct Session: Identifiable, Equatable {
   var search: String {
     [provider, key, title, cwd, source, phase.rawValue, pane, tty, desktop].joined(separator: " ")
   }
+}
+/// Parses a Codex `threads.source` value for a spawned helper agent.
+/// Guardian safety checks and other sources return nil.
+func codexSubagent(_ source: String) -> (parent: String, nickname: String, role: String)? {
+  guard let x = json(Data(source.utf8)), let sub = x["subagent"] as? [String: Any],
+    let spawn = sub["thread_spawn"] as? [String: Any],
+    let parent = spawn["parent_thread_id"] as? String, UUID(uuidString: parent) != nil
+  else { return nil }
+  return (parent, text(spawn["agent_nickname"]), text(spawn["agent_role"]))
 }
 /// Escapes a value for use inside a double-quoted AppleScript string.
 func appleScriptString(_ s: String) -> String {
@@ -269,6 +280,8 @@ final class Catalog {
       saved[s.id] = s
     }
   }
+  /// Include helper agents spawned by Codex threads. Guardian checks stay hidden.
+  var showSubagents = false
   func codex() -> [Session] {
     codexSources = []
     let root = home.appendingPathComponent(".codex")
@@ -281,15 +294,24 @@ final class Catalog {
     if let db = tables.first {
       for a in sql(
         db.path,
-        "select id,substr(coalesce(nullif(name,''),title),1,160),cwd,updated_at,rollout_path,archived,source from threads where source not like '%subagent%' and source != 'exec' order by updated_at desc"
+        "select id,substr(coalesce(nullif(name,''),title),1,160),cwd,updated_at,rollout_path,archived,source from threads where source != 'exec' and (source not like '%subagent%'"
+          + (showSubagents ? " or source like '%thread_spawn%'" : "") + ") order by updated_at desc"
       ) {
+        let spawn = showSubagents ? codexSubagent(a[6]) : nil
         guard UUID(uuidString: a[0]) != nil else { continue }
         let time = Double(a[3]) ?? 0
         var s = Session(
           provider: "Codex", key: a[0], title: first(compact(a[1]), String(a[0].prefix(8))),
           cwd: a[2],
-          source: a[5] == "1" ? "Codex archive" : (a[6] == "cli" ? "Codex CLI" : "Codex thread"),
+          source: a[5] == "1"
+            ? "Codex archive"
+            : (spawn != nil ? "Codex sub-agent" : (a[6] == "cli" ? "Codex CLI" : "Codex thread")),
           phase: .saved, time: time)
+        if let spawn {
+          s.parent = spawn.parent
+          let name = [spawn.nickname, spawn.role].filter { !$0.isEmpty }.joined(separator: " · ")
+          if !name.isEmpty { s.title = name + " — " + s.title }
+        }
         if a[5] == "0", a[4].hasPrefix(root.path + "/sessions/"),
           Date().timeIntervalSince1970 - time < 7200
         {

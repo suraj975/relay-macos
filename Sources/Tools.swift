@@ -116,6 +116,13 @@ struct Connections: View {
         }
       }
       ForEach(m.warnings, id: \.self) { Text($0).foregroundStyle(amber) }
+      Toggle(isOn: $m.showSubagents) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Show Codex sub-agents")
+          Text("Helper agents a Codex thread starts. Guardian safety checks stay hidden.")
+            .font(.callout).foregroundStyle(dim).fixedSize(horizontal: false, vertical: true)
+        }
+      }.toggleStyle(.switch).tint(mint)
       Divider()
       Text("Permission requests").font(.headline)
       Text(

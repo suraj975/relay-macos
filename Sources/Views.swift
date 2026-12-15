@@ -29,7 +29,12 @@ struct Row: View {
         width: 34, height: 34
       ).background(s.tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 10))
       VStack(alignment: .leading, spacing: 4) {
-        Text(s.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+        HStack(spacing: 5) {
+          if !s.parent.isEmpty {
+            Image(systemName: "arrow.turn.down.right").foregroundStyle(dim).help("Codex sub-agent")
+          }
+          Text(s.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+        }
         Text(s.provider + "  ·  " + s.project).foregroundStyle(dim).lineLimit(1)
       }
       Spacer(minLength: 6)
@@ -75,6 +80,24 @@ struct SessionInfo: View {
             if s.pid > 0 { entry("Process", String(s.pid)) }
             if s.time > 0 { entry("Updated", Date(timeIntervalSince1970: s.time).formatted()) }
             entry("Session", s.key)
+            if !s.parent.isEmpty {
+              HStack(alignment: .top) {
+                Text("Started by").foregroundStyle(dim).frame(width: 74, alignment: .leading)
+                if let p = m.sessions.first(where: { $0.provider == "Codex" && $0.key == s.parent }) {
+                  Button(p.title) {
+                    // Clear any search or filter that would hide the parent.
+                    if !m.shown.contains(where: { $0.id == p.id }) {
+                      m.query = ""
+                      m.provider = ""
+                      m.scope = .all
+                    }
+                    m.selection = p.id
+                  }.buttonStyle(.link).lineLimit(1)
+                } else {
+                  Text(s.parent).textSelection(.enabled)
+                }
+              }.padding(.vertical, 5)
+            }
           }
           if let r = m.request(s) {
             Divider()
