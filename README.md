@@ -43,6 +43,16 @@ Give a coding agent with access to your Mac this prompt.
 
 <br clear="right">
 
+## Expandable dock
+
+Hover over the dock to see live activity. A blue dot marks unread results. Open a preview to jump to the session or mark a result as read. Adjust expansion, hover delay and ordering in **Settings → Floating dock**. [See the dock guide](docs/guide.md#floating-dock).
+
+<p>
+  <img src="docs/images/Dock-expanded.png" width="280" alt="Expanded dock with a waiting session and unread results">
+  <img src="docs/images/Dock-live.png" width="280" alt="Live preview with reported steps and progress">
+  <img src="docs/images/Dock-result.png" width="280" alt="Finished preview with Mark as read">
+</p>
+
 ## Studio
 
 ### Overview

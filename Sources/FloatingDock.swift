@@ -93,9 +93,16 @@ final class DockGrip: FlippedView {
     if let g = NSGraphicsContext.current?.cgContext {
       let paint = Paint(g: g)
       for (i, h) in [7.0, 14.0, 10.0].enumerated() {
-        let x = bounds.midX - 16 + Double(i) * 4.7
-        paint.line(x - 1, 15 + h / 2, x + 1, 15 - h / 2, 0x5df1bd, 3.3)
+        let x = (bounds.width > 150 ? 19 : bounds.midX - 16) + Double(i) * 4.7
+        paint.line(x - 1, bounds.midY + h / 2, x + 1, bounds.midY - h / 2, 0x5df1bd, 3.3)
       }
+    }
+    if bounds.width > 150 {
+      ("Relay" as NSString).draw(
+        at: NSPoint(x: 41, y: bounds.midY - 11),
+        withAttributes: [
+          .foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 17, weight: .bold),
+        ])
     }
     NSColor(white: 0.94, alpha: 0.58).setFill()
     for x in [5, 10, 15] {
@@ -164,7 +171,7 @@ final class DockRobot: RailButton {
   override var isFlipped: Bool { true }
   var clockTime = 0.0
   var arrival = -10.0
-  var over = false
+  var over = false, unread = false
   let seed: Double
   init(_ s: Session) {
     session = s
@@ -182,10 +189,15 @@ final class DockRobot: RailButton {
       g.translateBy(x: 0, y: bounds.height)
       g.scaleBy(x: 1, y: -1)
     }
+    if bounds.width > 150 {
+      drawExpanded(g)
+      return
+    }
     Paint(g: g).dockTile(
       size: bounds.width, slot: session.robotColor, phase: session.phase, time: clockTime + seed,
       age: max(0, clockTime - arrival), over: over || isHighlighted,
       question: session.question != nil)
+    if unread { dot(x: bounds.width - 7, y: 7) }
     if bounds.width > 50 {
       let style = NSMutableParagraphStyle()
       style.alignment = .center
@@ -205,69 +217,6 @@ final class DockRobot: RailButton {
   }
 }
 
-struct PeekCard: View {
-  let session: Session
-  let review: Bool
-  var body: some View {
-    VStack(alignment: .leading, spacing: 9) {
-      HStack {
-        Image(systemName: session.glyph).foregroundStyle(session.tint)
-        Text(session.provider).fontWeight(.medium).lineLimit(1)
-        Spacer()
-        if review || session.question != nil {
-          Label(
-            review ? "Approval" : "Question",
-            systemImage: review ? "hand.raised.fill" : "questionmark.bubble.fill"
-          )
-          .foregroundStyle(amber).fixedSize()
-        } else {
-          StateLabel(phase: session.phase).fixedSize()
-        }
-      }
-      Text(session.title).font(.system(size: 17, weight: .semibold)).lineLimit(2).fixedSize(
-        horizontal: false, vertical: true)
-      Text(
-        [session.project, session.source, session.pane.isEmpty ? session.tty : session.pane]
-          .filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-          .joined(separator: "  ·  ")
-      )
-      .foregroundStyle(dim).lineLimit(1).truncationMode(.middle)
-      if let q = session.question {
-        Text(verbatim: q.summary).font(.system(size: 14, weight: .medium)).lineLimit(4)
-          .fixedSize(horizontal: false, vertical: true)
-        if !q.choices.isEmpty {
-          Text(verbatim: q.choices).font(.callout).foregroundStyle(dim).lineLimit(3)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-      }
-      Divider()
-      HStack {
-        Label(
-          review
-            ? "Review request"
-            : session.question != nil
-              ? "Answer in Codex"
-              : session.action.hasPrefix("Copy") ? "Session details" : session.action,
-          systemImage: review ? "tray.fill" : "arrow.up.right"
-        )
-        .fontWeight(.medium).foregroundStyle(mint)
-        Spacer()
-        if session.time > 0 {
-          Text(Date(timeIntervalSince1970: session.time), style: .relative).font(.caption)
-            .foregroundStyle(dim)
-        }
-      }
-    }.padding(16).frame(width: 306, alignment: .leading)
-      .background(
-        LinearGradient(
-          colors: [Color(red: 0.16, green: 0.18, blue: 0.24), bg], startPoint: .topLeading,
-          endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 17)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.22)))
-      .foregroundStyle(.white).preferredColorScheme(.dark)
-  }
-}
-
 final class FloatingDock: NSObject {
   let window = RailPanel(name: "Relay Dock"), preview = RailPanel(name: "Relay session preview")
   let container = DockSurface(), grip = DockGrip(), scroll = NSScrollView(),
@@ -284,13 +233,21 @@ final class FloatingDock: NSObject {
   private var lastInside = 0.0, lastUpdate = 0.0
   private var hovered: DockRobot?
   private var pendingRefresh = false
+  private var entryTime: Double?, candidateTime = 0.0, lastHover = 0.0, ageUpdate = 0.0
+  private var pendingButton: DockRobot?
+  private var orderHeld = false, releasePending = false
+  private var hoverWide = false
+  private var resizing: Timer?
+  private var shownUnread = Set<String>()
+  private var lastWaitingCount = 0
+  var wide: Bool { config.expansion == .always || (config.expansion == .hover && hoverWide) }
   var showMore: ((CGRect) -> Void)?, openSettings: (() -> Void)?, select: ((Session) -> Void)?
   var activeScreen: NSScreen {
     NSScreen.screens.first { $0.relayID == config.display } ?? NSScreen.screens.first ?? NSScreen
       .main!
   }
   var layout: DockLayout {
-    DockLayout(screen: activeScreen.visibleFrame, prefs: config, count: list.count)
+    DockLayout(screen: activeScreen.visibleFrame, prefs: config, count: list.count, wide: wide)
   }
   init(_ model: Model, _ prefs: DockPreferences) {
     self.model = model
@@ -305,7 +262,7 @@ final class FloatingDock: NSObject {
     container.layer?.borderColor = CGColor(gray: 0.62, alpha: 0.45)
     container.layer?.backgroundColor =
       NSColor(red: 0.105, green: 0.119, blue: 0.164, alpha: 0.97).cgColor
-    preview.ignoresMouseEvents = true
+    preview.ignoresMouseEvents = false
     grip.rail = self
     grip.toolTip = "Drag vertically or move across the screen. Double-click to center."
     grip.setAccessibilityElement(true)
@@ -372,6 +329,7 @@ final class FloatingDock: NSObject {
     timer?.tolerance = 0.012
   }
   func stop() {
+    resizing?.invalidate()
     timer?.invalidate()
     timer = nil
     NotificationCenter.default.removeObserver(self)
@@ -384,6 +342,11 @@ final class FloatingDock: NSObject {
     place()
   }
   func applySettings() {
+    resizing?.invalidate()
+    hoverWide = false
+    orderHeld = false
+    entryTime = nil
+    hidePreview()
     config = prefs.config
     timing()
     collapsed = false
@@ -400,8 +363,22 @@ final class FloatingDock: NSObject {
       window.orderOut(nil)
       return
     }
-    let rows = model.dockOrder.rows(model.sessions, filter: config.filter)
-    if !force && rows == list { return }
+    let sorted = model.dockOrder.rows(model.sessions, filter: config.filter)
+    let freeze = orderHeld && config.freezeOrder && !force
+    // Keep the panel height fixed too, otherwise a newly appended row moves
+    // the window vertically when its position is anchored to the bottom.
+    let rows = freeze ? Array(DockOrder.frozen(sorted, previous: list).prefix(list.count)) : sorted
+    if freeze && rows != sorted { releasePending = true }
+    if !freeze { releasePending = false }
+    let unread = Set(sorted.filter(model.receipts.unread).map(\.id))
+    let available = Set(sorted.map(\.id))
+    if !force && rows == list && unread == shownUnread && lastWaitingCount == model.waiting.count
+      && buttons.allSatisfy({ $0.isEnabled == available.contains($0.session.id) })
+    {
+      return
+    }
+    shownUnread = unread
+    lastWaitingCount = model.waiting.count
     let oldWaiting = Dictionary(
       uniqueKeysWithValues: list.filter { $0.phase == .waiting }.map {
         ($0.id, $0.questions.map(\.call))
@@ -415,29 +392,39 @@ final class FloatingDock: NSObject {
     let changed = Set(rows.filter { oldPhases[$0.id] != $0.phase }.map(\.id)).union(added)
     let sameOrder = rows.map(\.id) == list.map(\.id)
     let firstNew = rows.firstIndex { added.contains($0.id) }
-    let resetScroll = !added.isEmpty || (force && !sameOrder)
+    let resetScroll = !freeze && (!added.isEmpty || (force && !sameOrder))
     if !added.isEmpty || (!inserted.isEmpty && !force && !model.loading) {
       collapsed = false
       lastInside = ProcessInfo.processInfo.systemUptime + 3
     }
     let oldOffset = scroll.contentView.bounds.origin.y
     list = rows
-    hidePreview()
+    let existing = Dictionary(uniqueKeysWithValues: buttons.map { ($0.session.id, $0) })
+    let ids = available
+    if let hovered, !ids.contains(hovered.session.id) { hidePreview() }
     if !sameOrder {
-      buttons.forEach { $0.removeFromSuperview() }
+      let keep = Set(rows.map(\.id))
+      for b in buttons where !keep.contains(b.session.id) { b.removeFromSuperview() }
       buttons = rows.map { row in
+        if let b = existing[row.id] { return b }
         let b = DockRobot(row)
         b.target = self
         b.action = #selector(openSession(_:))
         document.addSubview(b)
         return b
       }
-    } else {
-      for (b, s) in zip(buttons, rows) {
-        b.session = s
-        b.setAccessibilityLabel("\(s.provider), \(s.title), \(s.phase.rawValue)")
-        b.needsDisplay = true
+    }
+    var redrawPreview = false
+    for (b, s) in zip(buttons, rows) {
+      let fresh = unread.contains(s.id)
+      if hovered === b && (s != b.session || fresh != b.unread || !sameOrder) {
+        redrawPreview = true
       }
+      b.isEnabled = ids.contains(s.id)
+      b.alphaValue = b.isEnabled ? 1 : 0.35
+      b.session = s
+      b.unread = fresh
+      b.needsDisplay = true
     }
     let counts = Dictionary(grouping: rows, by: \.project)
     for b in buttons {
@@ -446,7 +433,10 @@ final class FloatingDock: NSObject {
       let generated = s.project.range(of: "-[0-9a-f]{6,}$", options: .regularExpression) != nil
       b.caption = (sameProject || generated || s.project.isEmpty) ? s.station : s.project
       b.setAccessibilityLabel(
-        [s.provider, s.project, s.title, s.phase.rawValue, s.question?.summary ?? ""].joined(
+        [
+          s.provider, s.project, s.title, s.dockLabel, b.unread ? "Unread" : "",
+          s.question?.summary ?? "",
+        ].joined(
           separator: ", "))
     }
     if motion && !force && !model.loading {
@@ -470,11 +460,16 @@ final class FloatingDock: NSObject {
         y: resetScroll
           ? focusOffset : min(max(0, document.frame.height - scroll.frame.height), oldOffset)))
     scroll.reflectScrolledClipView(scroll.contentView)
+    if redrawPreview, let hovered { showPreview(hovered) }
   }
-  func place() {
+  func place(width: CGFloat? = nil) {
     guard config.enabled, !NSScreen.screens.isEmpty else { return }
     let l = layout
-    let target = collapsed ? l.tab : l.expanded
+    var target = collapsed ? l.tab : l.expanded
+    if let width, !collapsed {
+      if config.edge == .right { target.origin.x = target.maxX - width }
+      target.size.width = width
+    }
     window.setFrame(target, display: true)
     container.layer?.cornerRadius = collapsed ? 8 : (config.small ? 17 : 21)
     for v in [grip, searchButton, refreshButton, scroll, more, gear] as [NSView] {
@@ -483,29 +478,33 @@ final class FloatingDock: NSObject {
     tab.isHidden = !collapsed
     tab.frame = CGRect(x: 5.5, y: 15, width: 5, height: 48)
     tab.layer?.backgroundColor = NSColor(model.waiting.isEmpty ? mint : amber).cgColor
-    grip.frame = CGRect(x: 0, y: 0, width: l.width, height: 30)
+    grip.frame = CGRect(x: 0, y: 0, width: l.width, height: wide ? 56 : 30)
     // Search and refresh share the row under the grip.
     let half = ((l.width - 15) / 2).rounded(.down)
     searchButton.frame = CGRect(x: 6, y: 30, width: half, height: DockLayout.searchBar - 6)
     refreshButton.frame = CGRect(
       x: l.width - 6 - half, y: 30, width: half, height: DockLayout.searchBar - 6)
+    if wide {
+      searchButton.frame = CGRect(x: l.width - 82, y: 13, width: 32, height: 30)
+      refreshButton.frame = CGRect(x: l.width - 44, y: 13, width: 32, height: 30)
+    }
     refreshButton.isEnabled = !model.refreshing
     searchButton.toolTip = "Search sessions  " + model.hotkeys.dockSearch.display
     let top = 30 + DockLayout.searchBar
-    scroll.frame = CGRect(x: 5, y: top, width: l.row, height: l.row * CGFloat(l.slots))
-    document.frame = CGRect(x: 0, y: 0, width: l.row, height: l.row * CGFloat(buttons.count))
+    scroll.frame = CGRect(x: 5, y: top, width: l.width - 10, height: l.row * CGFloat(l.slots))
+    document.frame = CGRect(x: 0, y: 0, width: l.width - 10, height: l.row * CGFloat(buttons.count))
     for (i, b) in buttons.enumerated() {
-      b.frame = CGRect(x: 0, y: CGFloat(i) * l.row, width: l.row, height: l.row)
+      b.frame = CGRect(x: 0, y: CGFloat(i) * l.row, width: l.width - 10, height: l.row)
     }
     more.frame = CGRect(x: 6, y: l.height - 68, width: l.width - 12, height: 25)
-    let waiting = list.filter { $0.phase == .waiting }.count
+    let waiting = model.waiting.count
     let tint = NSColor(waiting > 0 ? amber : mint)
     container.accent = tint
     container.layer?.borderColor = tint.withAlphaComponent(waiting > 0 ? 0.7 : 0.32).cgColor
     container.needsDisplay = true
     more.layer?.backgroundColor = tint.withAlphaComponent(0.12).cgColor
-    more.showsGrid = !config.small && waiting == 0
-    let symbol = list.first(where: { $0.phase == .waiting })?.question != nil ? "?" : "!"
+    more.showsGrid = !wide && !config.small && waiting == 0
+    let symbol = model.waiting.first?.question != nil ? "?" : "!"
     more.title =
       waiting > 0
       ? "\(symbol)  \(waiting)" : list.count > l.slots ? "+\(list.count-l.slots)" : "All"
@@ -514,10 +513,43 @@ final class FloatingDock: NSObject {
     more.toolTip = waiting > 0 ? "\(waiting) waiting · Find a session" : "Find a session"
     more.setAccessibilityLabel(more.toolTip!)
     gear.frame = CGRect(x: 5, y: l.height - 40, width: l.width - 10, height: 34)
+    if wide {
+      gear.frame = CGRect(x: l.width - 49, y: l.height - 53, width: 38, height: 34)
+      more.frame = CGRect(x: 12, y: l.height - 52, width: l.width - 72, height: 32)
+      let count = shownUnread.count
+      more.title = [
+        count > 0 ? "●  \(count) unread" : "", waiting > 0 ? "\(waiting) waiting" : "",
+        "\(list.count) sessions",
+      ].filter { !$0.isEmpty }.joined(separator: "   ·   ")
+      if count > 0 { more.contentTintColor = unreadBlue }
+      more.setAccessibilityLabel(more.title)
+    }
     if !window.isVisible && !NSApp.isHidden { window.orderFrontRegardless() }
     window.invalidateShadow()
   }
+  func setExpanded(_ value: Bool) {
+    guard config.expansion == .hover, hoverWide != value else { return }
+    hoverWide = value
+    resizing?.invalidate()
+    let start = window.frame.width
+    let end = layout.width
+    guard motion, !collapsed else {
+      place()
+      return
+    }
+    let began = ProcessInfo.processInfo.systemUptime
+    resizing = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] timer in
+      guard let self, self.dragOffset == nil, !self.collapsed else {
+        timer.invalidate()
+        return
+      }
+      let progress = min(1, (ProcessInfo.processInfo.systemUptime - began) / 0.18)
+      self.place(width: (end + (start - end) * pow(1 - progress, 3)).rounded())
+      if progress >= 1 { timer.invalidate() }
+    }
+  }
   func beginDrag(_ p: CGPoint) {
+    resizing?.invalidate()
     hidePreview()
     dragOffset = window.frame.maxY - p.y
   }
@@ -550,22 +582,40 @@ final class FloatingDock: NSObject {
     }
   }
   func tuck() {
+    leaveDock()
     hidePreview()
     collapsed = true
     place()
   }
   var motion: Bool { config.animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  func leaveDock() {
+    entryTime = nil
+    orderHeld = false
+    pendingButton = nil
+    hidePreview()
+    setExpanded(false)
+    if releasePending {
+      releasePending = false
+      refresh(force: true)
+    }
+  }
   func pulse() {
     guard window.isVisible, config.enabled, dragOffset == nil else { return }
     let t = ProcessInfo.processInfo.systemUptime
     let pt = NSEvent.mouseLocation
     let inside = window.frame.contains(pt)
-    if inside {
+    let onCard = preview.isVisible && preview.frame.insetBy(dx: -10, dy: -3).contains(pt)
+    if inside || onCard {
       if collapsed {
         reveal()
         return
       }
       lastInside = t
+      if entryTime == nil { entryTime = t }
+      orderHeld = true
+      if t - (entryTime ?? t) >= config.hoverDelay { setExpanded(true) }
+    } else if orderHeld && t - lastInside > 0.22 {
+      leaveDock()
     } else if config.autoHide && !collapsed && t - lastInside > 1.25 {
       tuck()
       return
@@ -574,10 +624,26 @@ final class FloatingDock: NSObject {
     let local = document.convert(window.convertPoint(fromScreen: pt), from: nil)
     let candidate =
       inside && document.visibleRect.contains(local)
-      ? buttons.first { $0.frame.contains(local) } : nil
-    if candidate !== hovered {
+      ? buttons.first { $0.isEnabled && $0.frame.contains(local) } : nil
+    if let b = candidate {
+      lastHover = t
+      if pendingButton !== b {
+        pendingButton = b
+        candidateTime = t
+        if hovered !== b { hidePreview() }
+      }
+      if hovered !== b && t - candidateTime >= config.hoverDelay && resizing?.isValid != true {
+        showPreview(b)
+      }
+    } else if onCard {
+      lastHover = t
+    } else if t - lastHover > 0.2 {
+      pendingButton = nil
       hidePreview()
-      if let b = candidate { showPreview(b) }
+    }
+    if wide && t - ageUpdate >= 10 {
+      ageUpdate = t
+      for b in buttons { b.needsDisplay = true }
     }
     if motion && t - lastUpdate > 0.05 {
       lastUpdate = t
@@ -595,11 +661,23 @@ final class FloatingDock: NSObject {
     if preview.isVisible { preview.orderOut(nil) }
   }
   func showPreview(_ b: DockRobot) {
+    if hovered !== b { hidePreview() }
     hovered = b
     b.over = true
     b.needsDisplay = true
     let view = NSHostingView(
-      rootView: PeekCard(session: b.session, review: model.request(b.session) != nil))
+      rootView: PeekCard(
+        session: b.session, runningSince: model.dockOrder.runningSince(b.session),
+        review: model.request(b.session) != nil,
+        unread: b.unread,
+        open: { [weak self, weak b] in
+          guard let self, let b, self.hovered === b else { return }
+          self.openSession(b)
+        },
+        mark: { [weak self, weak b] in
+          guard let self, let b, self.hovered === b else { return }
+          self.model.markRead(b.session)
+        }))
     let box = window.convertToScreen(b.convert(b.bounds, to: nil))
     preview.contentView = view
     preview.setFrame(layout.beside(size: view.fittingSize, centerY: box.midY), display: true)
@@ -608,6 +686,7 @@ final class FloatingDock: NSObject {
   @objc func openSession(_ b: DockRobot) {
     hidePreview()
     guard let target = model.sessions.first(where: { $0.id == b.session.id }) else { return }
+    model.markRead(target)
     select?(target)
   }
   @objc func settings() {

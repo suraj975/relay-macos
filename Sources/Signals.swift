@@ -30,6 +30,7 @@ struct DesktopSignal {
 struct LiveClaude: Equatable {
   let key: String, desktop: String, title: String, folder: String, pid: Int, phase: Phase,
     detail: String, time: Double
+  let preview: DockActivity
   init?(registry: Object, signal: DesktopSignal?, modified: Double) {
     let id = text(registry["sessionId"])
     guard valid(id), number(registry["pid"]) > 0 else { return nil }
@@ -40,6 +41,9 @@ struct LiveClaude: Equatable {
     let meta = signal.flatMap { $0.cli.isEmpty || $0.cli == id ? $0 : nil }
     title = first(compact(text(registry["name"])), meta?.title ?? "")
     let status = Phase.from(text(registry["status"]))
+    var info = DockActivity(registry)
+    if info.label.isEmpty && text(registry["status"]) == "thinking" { info.label = "Thinking" }
+    preview = info
     let pending = compact(text(registry["waitingFor"]))
     let userInput = status == .idle && meta?.awaiting == true
     phase = userInput || !pending.isEmpty ? .waiting : status
@@ -62,6 +66,7 @@ struct LiveClaude: Equatable {
     s.phase = phase
     s.detail = detail
     s.time = time
+    s.preview = preview
     return s
   }
   static func overlay(_ signals: [String: LiveClaude], on catalog: [Session]) -> [Session] {

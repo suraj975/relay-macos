@@ -66,6 +66,13 @@ final class Model: ObservableObject {
   }
   @Published var activity = ActivityLog()
   private(set) var dockOrder = DockOrder()
+  private(set) var receipts = DockReceipts(CommandLine.arguments.contains("--smoke") ? nil : .standard)
+  func markRead(_ s: Session) {
+    guard receipts.unread(s) else { return }
+    objectWillChange.send()
+    receipts.mark(s)
+    onStatus?()
+  }
   @Published var sessions = [Session]()
   @Published var requests = [Request]()
   @Published var warnings = [String]()
@@ -393,6 +400,7 @@ final class Model: ObservableObject {
       notify((s.phase == .waiting ? "Needs you  ·  " : "New session  ·  ") + s.title)
       if s.phase == .waiting { NSApp.requestUserAttention(.informationalRequest) }
     }
+    receipts.resetRunning(list)
     dockOrder.update(list)
     sessions = list
     onStatus?()
@@ -409,6 +417,7 @@ final class Model: ObservableObject {
     notify("Copied to clipboard")
   }
   func review(_ s: Session) {
+    markRead(s)
     mode = .pro
     scope = request(s) != nil || s.phase == .waiting ? .inbox : .all
     provider = ""
@@ -475,6 +484,7 @@ final class Model: ObservableObject {
   }
 
   func jump(_ s: Session) {
+    markRead(s)
     let token = windowFocus.begin()
     if !s.pane.isEmpty {
       let id = "dev.herdr.app"

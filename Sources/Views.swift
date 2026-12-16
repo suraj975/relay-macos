@@ -22,6 +22,7 @@ struct StateLabel: View {
 struct Row: View {
   var s: Session
   var chosen = false
+  var unread = false
   @State var hover = false
   var body: some View {
     HStack(spacing: 12) {
@@ -34,6 +35,10 @@ struct Row: View {
             Image(systemName: "arrow.turn.down.right").foregroundStyle(dim).help("Codex sub-agent")
           }
           Text(s.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+          if unread {
+            Circle().fill(Color(nsColor: unreadBlue)).frame(width: 8, height: 8)
+              .accessibilityLabel("Unread result")
+          }
         }
         Text(s.provider + "  ·  " + s.project).foregroundStyle(dim).lineLimit(1)
       }

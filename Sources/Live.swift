@@ -141,6 +141,6 @@ extension Catalog {
     if now - t > min(3600, max(10, (x["ttl"] as? Double) ?? 120)) { phase = .offline }
     return Session(
       provider: "Extension · " + name, key: key, title: title, cwd: text(x["cwd"]),
-      source: "Local provider", phase: phase, time: t, link: link)
+      source: "Local provider", phase: phase, time: t, link: link, preview: DockActivity(x))
   }
 }

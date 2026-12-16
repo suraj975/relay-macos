@@ -48,7 +48,19 @@ Open Studio with ⌘3. The Studio menu next to the Relay mark switches back to P
 
 The dock starts on the right and works with all three modes and over other apps. Close or minimize the main window to keep it out of the way. Quitting Relay stops the dock.
 
-- Choose **Settings → Floating dock → Dock style**. Labeled shows the project or session name below each robot. Compact keeps only the icons. Running sessions have a moving mint ring, and an amber question mark distinguishes Codex questions from approval alerts.
+Choose **Expand on hover** (default), **Always expanded** or **Compact only** in **Floating dock → Expansion**. **Hover delay** sets how long to pause before expanding or previewing, from 0 to 1.5 seconds (default 0.3). **Freeze order while hovering** is on by default. It keeps click targets in place while statuses change and restores request priority when the pointer leaves the dock and card.
+
+A blue dot marks a recent **Finished** result you haven't opened through Relay. Hover to preview without clearing it. Open the result from Relay or choose **Mark as read** to clear the dot. Returning to work resets the marker for the next completion. Relay keeps up to 400 session IDs and completion timestamps locally. It can't tell whether you read the result directly in another app.
+
+The timer measures how long Relay has observed the current run. The preview can show Codex tool activity, reported plan steps or a short excerpt of the final reply. Details depend on the provider. A progress bar appears only with known counts. These details can be visible during screen sharing. Screenshots below use fictional sessions and sample progress.
+
+<p>
+  <img src="images/Dock-expanded.png" width="280" alt="Expanded dock with a waiting session and unread results">
+  <img src="images/Dock-live.png" width="280" alt="Live preview with reported steps and progress">
+  <img src="images/Dock-result.png" width="280" alt="Finished preview with Mark as read">
+</p>
+
+- Choose **Settings → Floating dock → Robot style**. Labeled shows the project or session name below each robot. Compact keeps only the icons. Running sessions have a moving mint ring, and an amber question mark distinguishes Codex questions from approval alerts.
 - Drag the six dots vertically. Cross the middle of a display to switch sides. Drag onto another display to move there. Double-click the dots to center vertically. Relay remembers the display, side and relative height between launches.
 - Hover over a robot to see its project, status and available action. Click to open the session where supported. If the provider only supports copying an ID or a resume command, Relay shows details first. A routed permission request opens the inbox for your decision. Clicking a robot never approves the request.
 - Robot colors identify the provider. Claude Code is orange, Codex is white, Terminal is slate, and other providers are blue. Each badge stays readable with motion turned off.
@@ -117,6 +129,9 @@ The directory is ~/Library/Application Support/Relay/Providers. Allow one scan i
 ```
 
 Use running, idle, waiting, failed or done. TTL is clamped to 10–3600 seconds. Expired records go to History as Offline. The optional HTTPS URL opens only when chosen. Omit it for local-only tasks. Third-party entries are namespaced and cannot request inline permission grants. The app ignores malformed files and unsupported URL schemes. Only publish trusted titles, paths and links.
+
+
+Custom providers can optionally include a short `activity` label, `steps` (completed step names), numeric `completed` and `total`, and a `result` summary with optional `filesChanged` and `testsPassed` counts. The card shows up to two completed steps. Keep sensitive data out of these fields.
 
 ## Build and verify
 

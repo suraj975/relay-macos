@@ -27,11 +27,12 @@ struct RelaySettings: View {
       if m.shortcutsTab {
         ShortcutSettings(m: m)
       } else if m.dockTab {
-        DockSettings(prefs: m.dockPrefs)
+        ScrollView { DockSettings(prefs: m.dockPrefs) }.frame(height: 540)
       } else {
         ScrollView { Connections(m: m) }.frame(height: 540)
       }
-    }.onDisappear { m.shortcutsTab = false }.frame(width: 530).background(bg).preferredColorScheme(.dark)
+    }.onDisappear { m.shortcutsTab = false }.frame(width: 530).background(bg).preferredColorScheme(
+      .dark)
   }
 }
 
@@ -91,7 +92,19 @@ struct DockSettings: View {
             }.labelsHidden().frame(width: 210)
           }
         }
-        row("Dock style") {
+        row("Expansion") {
+          Picker("Expansion", selection: $prefs.config.expansion) {
+            ForEach(DockExpansion.allCases, id: \.self) { v in Text(v.rawValue).tag(v) }
+          }.labelsHidden().frame(width: 195)
+        }
+        row("Hover delay", "Applies to expansion and previews.") {
+          Slider(value: $prefs.config.hoverDelay, in: 0...1.5, step: 0.1).frame(width: 122)
+          Text(String(format: "%.1f s", prefs.config.hoverDelay)).monospacedDigit().frame(width: 40)
+        }
+        row("Freeze order while hovering", "Rows stay put while their status updates.") {
+          Toggle("Freeze order while hovering", isOn: $prefs.config.freezeOrder).labelsHidden()
+        }
+        row("Robot style") {
           Picker("Dock style", selection: $prefs.config.small) {
             Text("Compact").tag(true)
             Text("Labeled").tag(false)

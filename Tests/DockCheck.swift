@@ -66,6 +66,45 @@
         model.normal[2].time = Date().timeIntervalSince1970
         model.combine()
         checkOrder([3, 1, 2, 0, 4])
+        prefs.config.small = false
+        prefs.config.expansion = .always
+        prefs.config.hoverDelay = 0.5
+        precondition(d.window.frame.width == 332 && DockPreferences().config == prefs.config)
+        let names = ["Docs site", "Atlas API", "Orbit Mobile", "Storefront", "Northstar"]
+        for i in names.indices { model.normal[i].cwd = "/dev/" + names[i] }
+        model.normal[0].phase = .idle
+        model.normal[4].phase = .idle
+        model.normal[1].desktop = "local_demo"
+        model.normal[2].desktop = "local_demo"
+        model.normal[1].title = "Fix token refresh"
+        model.normal[1].preview = DockActivity([
+          "activity": "Running tests", "completed": 18, "total": 24,
+          "steps": ["Updated auth middleware", "Added regression tests"],
+        ])
+        model.normal[2].title = "Fix the iOS login redirect"
+        model.normal[2].preview = DockActivity([
+          "result": "Fixed the login redirect on iOS.",
+          "filesChanged": 3, "testsPassed": 12,
+        ])
+        model.combine()
+        d.showPreview(d.buttons[1])
+        capture(d.container, "Wide")
+        capture(d.preview.contentView!, "Live")
+        precondition(d.buttons[2].unread && !d.preview.ignoresMouseEvents)
+        d.showPreview(d.buttons[2])
+        capture(d.preview.contentView!, "Result")
+        precondition(d.buttons[2].unread)
+        model.markRead(d.buttons[2].session)
+        precondition(!d.buttons[2].unread)
+        prefs.config.expansion = .never
+        d.setExpanded(true)
+        precondition(!d.wide && d.window.frame.width == 82)
+        prefs.config.expansion = .hover
+        d.setExpanded(true)
+        precondition(d.wide && d.window.frame.width == 332)
+        d.leaveDock()
+        precondition(!d.wide && d.window.frame.width == 82)
+        print("PASS: dock expansion modes, live and unread cards, mark as read")
         prefs.config = DockConfig()
         model.normal = original
         model.combine()

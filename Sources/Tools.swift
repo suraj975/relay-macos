@@ -69,7 +69,7 @@ struct Mini: View {
                 Button {
                   pick(s)
                 } label: {
-                  Row(s: s, chosen: index == i)
+                  Row(s: s, chosen: index == i, unread: m.receipts.unread(s))
                 }.buttonStyle(.plain).id(index)
               }
             }

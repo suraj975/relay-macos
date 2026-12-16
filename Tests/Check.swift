@@ -134,6 +134,28 @@ import Foundation
     precondition(codexWorkTime(workEvent, ["type": "token_count"]) == nil)
     precondition(codexWorkTime(workEvent, ["type": "task_complete"]) == nil)
     print("PASS: requests first, latest work next, completions stay in place in dock and search")
+    let oldDock = Data(#"{"enabled":true,"autoHide":true,"small":true,"animate":false,"edge":"Left","filter":"Active","display":"test","fraction":0.2}"#.utf8)
+    let migrated = try JSONDecoder().decode(DockConfig.self, from: oldDock)
+    precondition(migrated.expansion == .hover && migrated.freezeOrder && migrated.small && migrated.display == "test")
+    let receiptStore = UserDefaults(suiteName: "relay.receipts.test.\(getpid())")!
+    var receipts = DockReceipts(receiptStore)
+    precondition(receipts.unread(newer))
+    receipts.mark(newer)
+    precondition(!DockReceipts(receiptStore).unread(newer))
+    var resumed = newer
+    resumed.phase = .running
+    receipts.resetRunning([resumed])
+    precondition(receipts.unread(newer))
+    receiptStore.removePersistentDomain(forName: "relay.receipts.test.\(getpid())")
+    precondition(DockOrder.frozen([third, older, newer], previous: [newer, older]) == [newer, older, third])
+    let fields = DockActivity(["completed": 3, "total": 2])
+    precondition(fields.completed == nil)
+    precondition(DockActivity.action(["type":"function_call","name":"exec_command","arguments":#"{"cmd":"npm test"}"#]) == "Running tests")
+    var plan = DockActivity()
+    plan.observe(["type": "function_call", "name":"update_plan", "arguments":
+      #"{"plan":[{"step":"Fix API","status":"completed"},{"step":"Verify fix","status":"in_progress"}]}"#])
+    precondition(plan.steps == ["Fix API"] && plan.completed == 1 && plan.total == 2 && plan.label == "Verify fix")
+    print("PASS: dock migration, read receipts, hover freeze and work signals")
     var keys = HotKeys()
     precondition(keys.switcher.display == "⌃ ⌥ Space" && keys.dockSearch.display == "⌃ ⌥ F")
     precondition(keys.conflict(keys.switcher, except: .dockSearch) == .switcher)

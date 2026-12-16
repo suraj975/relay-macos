@@ -86,6 +86,7 @@ struct Session: Identifiable, Equatable {
   var questions = [CodexQuestion]()
   var requestID: String?
   var workTime: Double?
+  var preview = DockActivity()
   var question: CodexQuestion? { questions.first }
   var id: String { provider + "|" + key }
   var project: String { cwd.isEmpty ? source : URL(fileURLWithPath: cwd).lastPathComponent }
@@ -336,6 +337,7 @@ final class Catalog {
             for line in readEdges(file, 131072).reversed() {
               guard let row = json(line), let obj = row["payload"] as? Object else { continue }
               if s.workTime == nil { s.workTime = codexWorkTime(row, obj) }
+              s.preview.observe(obj)
               guard text(row["type"]) == "event_msg" else { continue }
               let kind = text(obj["type"])
               if ["token_count", "item_completed", "agent_message"].contains(kind) { fresh = true }
@@ -343,6 +345,12 @@ final class Catalog {
                 s.phase =
                   kind == "task_started" || kind == "turn_started"
                   ? (age < 300 ? .running : .offline) : (kind == "task_failed" ? .failed : .done)
+                if kind == "task_complete" || kind == "turn_complete" {
+                  s.preview.result = compact(text(obj["last_agent_message"]))
+                  let value = text(row["timestamp"])
+                  s.preview.completedAt = (try? Date.ISO8601FormatStyle(
+                    includingFractionalSeconds: value.contains(".")).parse(value))?.timeIntervalSince1970
+                }
                 s.detail = kind.replacingOccurrences(of: "_", with: " ")
                 break
               }
