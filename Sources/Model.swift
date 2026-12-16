@@ -360,6 +360,7 @@ final class Model: ObservableObject {
       list.removeAll { $0.id == s.id }
       s.phase = .waiting
       s.questions = []
+      s.requestID = r.id
       s.detail = "Review " + r.tool
       list.insert(s, at: 0)
     }

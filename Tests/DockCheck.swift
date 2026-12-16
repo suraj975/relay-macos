@@ -43,7 +43,6 @@
         let sameButton = d.buttons[0]
         for phase in five {
           model.normal[0].phase = phase
-          model.normal[1].time += 10
           model.combine()
           let picker = Mini(m: model, close: {}, panel: true)
           precondition(picker.matches.map(\.id) == d.buttons.map { $0.session.id })
@@ -51,6 +50,22 @@
             d.buttons[0] === sameButton && sameButton.session.phase == phase
               && sameButton.clockTime == 0)
         }
+        model.normal[3].phase = .waiting
+        model.normal[2].phase = .running
+        model.combine()
+        func checkOrder(_ expected: [Int]) {
+          let keys = expected.map { "sample-\($0)" }
+          precondition(d.buttons.map { $0.session.key } == keys)
+          precondition(Mini(m: model, close: {}, panel: true).matches.map(\.key) == keys)
+        }
+        checkOrder([3, 2, 0, 1, 4])
+        model.normal[1].time = Date().timeIntervalSince1970
+        model.combine()
+        checkOrder([3, 1, 2, 0, 4])
+        model.normal[2].phase = .done
+        model.normal[2].time = Date().timeIntervalSince1970
+        model.combine()
+        checkOrder([3, 1, 2, 0, 4])
         prefs.config = DockConfig()
         model.normal = original
         model.combine()

@@ -86,31 +86,54 @@ import Foundation
     precondition(DockFilter.alerts.includes(sample, now: stampNow))
     print("PASS: secondary display, both dock edges, clamping, sizes, overflow and filters")
     var order = DockOrder()
-    var newer = sample, older = sample
+    var newer = sample, older = sample, third = sample
     newer.key = "newer"
     older.key = "older"
+    third.key = "third"
     older.time -= 60
+    third.time -= 120
     newer.phase = .running
     older.phase = .running
-    order.update([older, newer], now: stampNow)
-    newer.phase = .done
-    older.time += 100
-    order.update([older, newer], now: stampNow + 40)
-    let both = [older, newer]
-    precondition(order.rows(both, now: stampNow + 40) == [newer, older])
-    precondition(order.rows(both, query: "Demo") == [newer, older])
-    precondition(order.rows(both, filter: .active) == [older])
-    precondition(order.rows(both, now: stampNow + 1800) == [older])
-    precondition(order.rows(both, query: "Finished", now: stampNow + 1800) == [newer])
-    for phase in [Phase.waiting, .running, .idle] {
-      older.phase = phase
-      order.update([older, newer], now: stampNow + 41)
-      precondition(order.rows([older, newer], now: stampNow + 41).first == newer)
+    third.phase = .running
+    func checkOrder(_ offset: Double, _ expected: [Session]) {
+      let all = [third, older, newer]
+      order.update(all, now: stampNow + offset)
+      precondition(order.rows(all, now: stampNow + offset) == expected)
+      precondition(order.rows(all, query: "Demo") == expected)
     }
+    checkOrder(0, [newer, older, third])
+    newer.phase = .done
+    newer.time = stampNow + 1
+    checkOrder(1, [newer, older, third])
+    older.time = stampNow + 2
+    checkOrder(2, [older, newer, third])
+    third.phase = .waiting
+    checkOrder(3, [third, older, newer])
+    newer.time = stampNow + 4
+    older.time = stampNow + 4
+    checkOrder(4, [third, older, newer])
+    newer.phase = .running
+    checkOrder(5, [third, newer, older])
+    older.phase = .waiting
+    older.requestID = "approval"
+    checkOrder(6, [older, third, newer])
+    third.time = stampNow + 7
+    checkOrder(7, [older, third, newer])
     older.phase = .running
-    order.update([newer, older], now: stampNow + 42)
-    precondition(order.rows([newer, older], now: stampNow + 42).first == older)
-    print("PASS: stable dock and quick search order through completion, streaming and resume")
+    older.requestID = nil
+    checkOrder(8, [third, older, newer])
+    newer.phase = .done
+    newer.time = stampNow + 9
+    checkOrder(9, [third, older, newer])
+    let both = [older, newer]
+    precondition(order.rows(both, filter: .active) == [older])
+    precondition(order.rows(both, now: stampNow + 1809) == [older])
+    precondition(order.rows(both, query: "Finished", now: stampNow + 1809) == [newer])
+    let workEvent: Object = ["type": "event_msg", "timestamp": "2026-12-15T13:00:00.200Z"]
+    precondition(codexWorkTime(workEvent, ["type": "item_completed"]) != nil)
+    precondition(codexWorkTime(workEvent, ["type": "token_count"]) == nil)
+    precondition(codexWorkTime(workEvent, ["type": "task_complete"]) == nil)
+    print("PASS: requests first, latest work next, completions stay in place in dock and search")
     var keys = HotKeys()
     precondition(keys.switcher.display == "⌃ ⌥ Space" && keys.dockSearch.display == "⌃ ⌥ F")
     precondition(keys.conflict(keys.switcher, except: .dockSearch) == .switcher)

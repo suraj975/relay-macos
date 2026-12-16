@@ -17,21 +17,45 @@ enum DockFilter: String, Codable, CaseIterable {
   }
 }
 
-/// Keep a turn in one slot through streaming, requests and completion.
-/// Provider timestamps seed the initial order. A fresh run renews the slot.
+/// A request temporarily pins its session above the work list. Finishing or
+/// becoming idle must not replace the position earned by the last work event.
 struct DockOrder {
-  private var uses: [String: (phase: Phase, time: Double)] = [:]
+  private struct Entry {
+    let phase: Phase
+    let progress: Double
+    let workAt: Double
+    let request: [String]
+    let requestedAt: Double
+  }
+  private var uses: [String: Entry] = [:]
 
   mutating func update(_ sessions: [Session], now: Double = Date().timeIntervalSince1970) {
-    var next: [String: (phase: Phase, time: Double)] = [:]
+    var next = [String: Entry]()
     for s in sessions where s.live || s.phase == .done {
       let old = uses[s.id]
-      let resumed = s.phase == .running && old != nil && old?.phase != .running
-        && old?.phase != .waiting
+      let progress = s.workTime ?? s.time
       let initial = s.time > 0 || uses.isEmpty ? s.time : now
-      next[s.id] = (s.phase, resumed ? now : old?.time ?? initial)
+      var workAt = old?.workAt ?? initial
+      if let old, s.phase == .running {
+        if old.phase != .running {
+          workAt = now
+        } else if progress > old.progress {
+          workAt = max(workAt, progress)
+        }
+      }
+      let request = s.requestID.map { [$0] } ?? s.questions.map(\.call)
+      let sameRequest = old?.phase == .waiting && old?.request == request
+      let requestedAt = sameRequest ? old?.requestedAt ?? initial : (old == nil ? initial : now)
+      next[s.id] = Entry(
+        phase: s.phase, progress: progress, workAt: workAt, request: request,
+        requestedAt: requestedAt)
     }
     uses = next
+  }
+
+  private func rank(_ s: Session) -> Double {
+    guard let entry = uses[s.id] else { return s.time }
+    return s.phase == .waiting ? entry.requestedAt : entry.workAt
   }
 
   func rows(
@@ -42,8 +66,8 @@ struct DockOrder {
     return sessions.filter {
       term.isEmpty ? filter.includes($0, now: now) : $0.search.localizedCaseInsensitiveContains(term)
     }.sorted { a, b in
-      let left = uses[a.id]?.time ?? a.time
-      let right = uses[b.id]?.time ?? b.time
+      if (a.phase == .waiting) != (b.phase == .waiting) { return a.phase == .waiting }
+      let left = rank(a), right = rank(b)
       return left == right ? a.id < b.id : left > right
     }
   }

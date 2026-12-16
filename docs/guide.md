@@ -57,7 +57,7 @@ The dock starts on the right and works with all three modes and over other apps.
   - **Idle** has a blue moon and sleeping eyes.
   - **Finished** has a purple check and raised arms.
   - **Failed** has a red cross and X-shaped eyes.
-- Scroll through the dock when more than six sessions are available. The dock and quick switcher show the most recently started or resumed work first. Sessions keep their place while working, waiting and after finishing. New requests scroll into view. The **All** dock and empty quick search include the last 30 minutes of completions. The button below the robots shows **? N** or **! N** while input is pending and **All** or **+N** otherwise. It opens the quick switcher. Type to search live and saved sessions.
+- Scroll through the dock when more than six sessions are available. The dock and quick switcher put pending approvals and questions first. New or updated work moves just below those requests. Finishing or becoming idle leaves a session in place. New requests scroll into view. The **All** dock and empty quick search include the last 30 minutes of completions. The button below the robots shows **? N** or **! N** while input is pending and **All** or **+N** otherwise. It opens the quick switcher. Type to search live and saved sessions.
 - Click the gear or choose **Dock** in the main window. Choose the edge, display, size and animation preference. **All** includes live sessions and recent completions. **Active** includes running, waiting and failed sessions. **Alerts** shows waiting and failed sessions.
 - Auto-hide leaves a slim tab. Hover there to reveal the dock. New sessions and newly waiting jobs briefly reveal it. Turn off **Show floating dock** to hide it completely. The **View** menu brings it back.
 

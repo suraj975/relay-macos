@@ -84,6 +84,8 @@ struct Session: Identifiable, Equatable {
   var parent = ""
   var pid = 0
   var questions = [CodexQuestion]()
+  var requestID: String?
+  var workTime: Double?
   var question: CodexQuestion? { questions.first }
   var id: String { provider + "|" + key }
   var project: String { cwd.isEmpty ? source : URL(fileURLWithPath: cwd).lastPathComponent }
@@ -164,6 +166,18 @@ func paneInfo(_ address: String) -> (Int, Int)? {
   }
   return (Int(number(a["pid"])), Int(number((a["foreground"] as? Object)?["pid"])))
 }
+// Keep thread metadata and token accounting out of the dock's work order.
+func codexWorkTime(_ row: Object, _ payload: Object) -> Double? {
+  let type = text(row["type"]), kind = text(payload["type"])
+  guard type == "response_item" || (type == "event_msg" && ![
+    "thread_settings_applied", "thread_name_updated", "token_count", "task_complete",
+    "turn_complete", "turn_aborted", "task_failed",
+  ].contains(kind)) else { return nil }
+  let value = text(row["timestamp"])
+  let format = Date.ISO8601FormatStyle(includingFractionalSeconds: value.contains("."))
+  return (try? format.parse(value))?.timeIntervalSince1970
+}
+
 func readEdges(_ f: URL, _ bytes: Int, head: Bool = false) -> [Data] {
   guard let file = try? FileHandle(forReadingFrom: f) else { return [] }
   defer { try? file.close() }
@@ -320,14 +334,14 @@ final class Catalog {
           if age < 7200 {
             var fresh = false
             for line in readEdges(file, 131072).reversed() {
-              guard let row = json(line), text(row["type"]) == "event_msg",
-                let obj = row["payload"] as? Object
-              else { continue }
+              guard let row = json(line), let obj = row["payload"] as? Object else { continue }
+              if s.workTime == nil { s.workTime = codexWorkTime(row, obj) }
+              guard text(row["type"]) == "event_msg" else { continue }
               let kind = text(obj["type"])
               if ["token_count", "item_completed", "agent_message"].contains(kind) { fresh = true }
-              if ["task_complete", "turn_aborted", "task_failed", "task_started"].contains(kind) {
+              if ["task_complete", "turn_complete", "turn_aborted", "task_failed", "task_started", "turn_started"].contains(kind) {
                 s.phase =
-                  kind == "task_started"
+                  kind == "task_started" || kind == "turn_started"
                   ? (age < 300 ? .running : .offline) : (kind == "task_failed" ? .failed : .done)
                 s.detail = kind.replacingOccurrences(of: "_", with: " ")
                 break
